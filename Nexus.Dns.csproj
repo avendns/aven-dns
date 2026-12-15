@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Aven.Dns</AssemblyName><StartupObject>Nexus.Aurora.Entry</StartupObject>
+    <Product>Aven DNS</Product>
+    <Version>2.7.1</Version>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationIcon>Aven.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Page Include="Theme.xaml;Aurora.xaml" />
+    <Resource Include="Brand.png;BrandMark.png" />
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.30" />
+    <ProjectReference Include="Nexus.Core.csproj" />
+    <Compile Include="Program.cs;WindowsNetwork.cs;Dashboard.cs;Pages.cs;Session.cs;TrafficCapture.cs;TrafficPage.cs;TrafficHistory.cs;Aurora.xaml.cs;AuroraPages.cs;ProviderLibrary.cs;AuroraProviders.cs;ProviderBrand.cs;AuroraSpeed.cs" />
+  </ItemGroup>
+</Project>

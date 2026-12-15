@@ -1,0 +1,49 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - name: Run isolated regression tests
+        shell: pwsh
+        run: |
+          dotnet restore Nexus.Tests.csproj --locked-mode
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet run --project Nexus.Tests.csproj -c Release --no-restore
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Publish desktop application and verify interface
+        shell: pwsh
+        run: |
+          $runtime = Split-Path (Get-Command dotnet.exe).Source
+          ./Build-Portable.ps1 -RuntimeRoot $runtime -Destination out/app
+          $out = (Resolve-Path out).Path
+          $report = Join-Path $out 'test.txt'
+          $test = Start-Process out/app/Aven.Dns.exe -ArgumentList @('--verify-presentation', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+          Get-Content $report
+          if ($test.ExitCode -ne 0 -or !(Select-String -Path $report -Pattern 'PASS Layout')) { throw 'Presentation checks failed' }
+      - name: Compile unsigned installer
+        shell: pwsh
+        run: |
+          $out = (Resolve-Path out).Path
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DPayload=$out\app" "/O$out" NexusSetup.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash out/Aven-DNS-Setup-x64.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-windows-x64
+          path: out/Aven-DNS-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 7

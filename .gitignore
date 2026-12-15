@@ -1,0 +1,11 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.dpapi
+*.pfx
+*.key
+.env*
+*.exe
+*.dll
