@@ -51,7 +51,7 @@ internal static class Entry
                 shell.Left = shell.Top = -20000;
                 shell.Loaded += async (_, _) =>
                 {
-                    try { await shell.VerifyPresentation(report); }
+                    try { await shell.VerifyPresentation(report); shell.TestHub(report); }
                     catch (Exception error) { File.WriteAllText(report, error.ToString()); Environment.ExitCode = 1; }
                     finally { shell.Close(); }
                 };
@@ -96,6 +96,7 @@ public partial class Shell : Window
             FilterProviders(this, new RoutedEventArgs());
             InitializeAdditional();
             UpdateCommands();
+            if (connected) StartHub();
             if (connected) Notice.Text = "Monitoring paused at startup. Resume it from Live Monitor when ready.";
         };
         session.Changed += UpdateCommands;
@@ -103,7 +104,7 @@ public partial class Shell : Window
         Plot.SizeChanged += (_, _) => DrawPlot();
         AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
         {
-            foreach (var control in VisualDescendants(this))
+            if (hub != null) return; foreach (var control in VisualDescendants(this))
             {
                 if (control is Button button) WireButton(button);
                 if (control is CheckBox toggle) WireToggle(toggle);
@@ -216,7 +217,7 @@ public partial class Shell : Window
 
     private void Navigate(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && int.TryParse(button.Tag?.ToString(), out int index)) ShowPage(index);
+        if (sender is Button button && int.TryParse(button.Tag?.ToString(), out int index)) { if(index==4 && connected) OpenGaming(); else ShowPage(index); }
     }
 
     private void ShowPage(int index)
@@ -430,7 +431,7 @@ public partial class Shell : Window
         if (sender is not Button button) return;
         if (button.Tag is string command) { await RunCommand(command); return; }
         string label = button.Content?.ToString() ?? "";
-        if (label.Contains("Gaming", StringComparison.Ordinal)) ShowPage(4);
+        if (label.Contains("Gaming", StringComparison.Ordinal)) { if(connected) OpenGaming(); else ShowPage(4); }
         else if (label.Contains("Monitor", StringComparison.Ordinal)) ShowPage(2);
         else if (label.Contains("Diagnostics", StringComparison.Ordinal)) ShowPage(5);
     }
