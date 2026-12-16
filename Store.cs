@@ -16,7 +16,7 @@ internal static partial class PlayData
     static bool systemClient;
     static async Task<byte[]> Download(string url,CancellationToken cancel=default){
         var uri=new Uri(url);
-        if(uri.Scheme!="https" || !(uri.Host=="store.steampowered.com" || uri.Host.EndsWith(".steamstatic.com",StringComparison.OrdinalIgnoreCase)||uri.Host.EndsWith(".akamaihd.net",StringComparison.OrdinalIgnoreCase)))throw new HttpRequestException("Unknown store host");
+        if(uri.Scheme!="https" || !(uri.Host is "apis.roblox.com" or "thumbnails.roblox.com" or "tr.rbxcdn.com" or "store.steampowered.com" || uri.Host.EndsWith(".steamstatic.com",StringComparison.OrdinalIgnoreCase)||uri.Host.EndsWith(".akamaihd.net",StringComparison.OrdinalIgnoreCase)))throw new HttpRequestException("Unknown store host");
         if(!systemClient){
             try{return await Client.GetByteArrayAsync(uri,cancel);}
             catch(HttpRequestException e)when(e.StatusCode==null){systemClient=true;}

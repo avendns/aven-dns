@@ -47,7 +47,7 @@ public partial class Shell
         bool exhausted;
         Task loadTask=Task.CompletedTask;
         void ScrollFinder(object sender,ScrollChangedEventArgs e){
-            if(page!=1||sender!=finderScroll||e.OriginalSource!=sender||e.VerticalChange<=0||lookup!=null||exhausted||platform is "Epic" or "Roblox")return;
+            if(experiences||page!=1||sender!=finderScroll||e.OriginalSource!=sender||e.VerticalChange<=0||lookup!=null||exhausted||platform=="Epic")return;
             if(e.VerticalOffset+e.ViewportHeight>=e.ExtentHeight-320)
                 loadTask=FindOnline(true);
         }
@@ -57,7 +57,7 @@ public partial class Shell
             foreach(var key in details.Keys.Where(k=>!opt.Saved.ContainsKey(k)).ToArray())details.Remove(key);
         }
         async Task FindOnline(bool append=false){
-            if((!live&&!checkingStore)||page!=1||platform is "Roblox" or "Epic")return;
+            if(experiences||(!live&&!checkingStore)||page!=1||platform=="Epic")return;
             if(budget!=""&&Number(budget)==null){note.Text="Enter a valid budget in US dollars.";return;}
             if(!append){ClearFeed();renderResults?.Invoke();finderScroll?.ScrollToTop();}
             if(lookup!=null||exhausted)return;
@@ -130,6 +130,8 @@ public partial class Shell
             checkingStore=false;Return();
         }
         void Finder(){
+            Add(Row(Btn("PC games",()=>SwitchFinder(false),!experiences,176),Btn("Roblox experiences",()=>SwitchFinder(true),experiences,245)));
+            if(experiences){ExperienceFinder();return;}
             if(cpu==""&&ram=="")Hardware();
             var results=Col();
             var cards=new Dictionary<string,Border>();
@@ -144,7 +146,7 @@ public partial class Shell
                     var p=details.GetValueOrDefault(x.Key)?.Price;
                     return (budget==""||p!=null&&Number(budget)>=(double)p.Value)&&(price!="Paid"||p>0)&&(price!="Free"||p==0);
                 }).Concat(PlayData.Catalog.Where(x=>!searched||x.Store!="Steam").Where(Match)).DistinctBy(x=>x.Key).ToList();
-                heading.Text=(searchStatus==""?"Curated picks   /   Scroll down or select Find games":searchStatus)+$"   ·   {games.Count} matches";
+                heading.Text=(platform=="Epic"?"Curated Epic games":searchStatus==""?"Curated picks   /   Scroll down or select Find games":searchStatus)+$"   ·   {games.Count} matches";
                 if(cards.Count>games.Count||!games.Take(cards.Count).Select(g=>g.Key).SequenceEqual(cards.Keys)){
                     cards.Clear();results.Children.Clear();results.Children.Add(heading);
                 }
@@ -154,7 +156,7 @@ public partial class Shell
                     var row=GameRow(game,false);cards.Add(game.Key,row);results.Children.Add(row);
                 }
                 if(games.Count==0)results.Children.Add(Text("Try broader filters. Budgets exclude missing prices."));
-                if(!exhausted&&platform is not ("Epic" or "Roblox"))
+                if(!exhausted&&platform!="Epic")
                     results.Children.Add(lookup!=null?Text("Loading prices and artwork…"):Btn("Load more games",()=>loadTask=FindOnline(true)));
             }
             void Changed(){
@@ -162,13 +164,13 @@ public partial class Shell
             }
             ComboBox Filter(string value,string label,IEnumerable<string> options,Action<string> save,int width=185)=>Pick(value,options.Distinct().Prepend(label),v=>{save(v);Changed();},width);
             StackPanel Input(string label,string value,int width,Action<string> save)=>Col(Text(label,16,"#FFC8C0"),Field(value,label,v=>{save(v);Changed();},width));
-            renderResults=Update;var games=PlayData.Catalog;
+            renderResults=Update;var games=PlayData.Catalog.Where(x=>x.Store!="Roblox").ToArray();
             StackPanel Spec(string label,string choice,IEnumerable<string> options,int width,Action<string> select){
                 var current=choice==""?"Unknown":choice;
                 return Col(Text(label,16,"#FFC8C0"),Pick(current,options.Prepend(current).Distinct(),s=>{select(s=="Unknown"?"":s);Update();},width));
             }
             var gpuOptions=new[]{"RTX 5090","RTX 5080","RTX 5070 Ti","RTX 5070","RTX 5060 Ti","RTX 5060","RTX 5050","RTX 4090","RTX 4080","RTX 4070 Ti","RTX 4070","RTX 4060 Ti","RTX 4060","RTX 4050","RTX 3090","RTX 3080","RTX 3070","RTX 3060 Ti","RTX 3060","RTX 3050","RTX 2080","RTX 2070","RTX 2060","GTX 1660","GTX 1650","GTX 1080","GTX 1060","GTX 1050","RX 9070","RX 7900","RX 7800","RX 7700","RX 7600","RX 6700","RX 6600","Intel Arc","Integrated","Unknown"};
-            bool curated=platform is "Epic" or "Roblox";
+            bool curated=platform=="Epic";
             var find=Btn(curated?"Filter picks":"Find games",()=>{offset=0;if(!curated)_=FindOnline();else Update();},true,154);
             var title=Input("Game title",search,250,x=>search=x);
             title.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter&&!curated){offset=0;_=FindOnline();}};
@@ -176,8 +178,8 @@ public partial class Shell
 
 
             Add(Card(Col(Row(Spec("Graphics card",gpu,gpuOptions,308,x=>gpu=x),Spec("Processor",cpu,["Intel Core i3","Intel Core i5","Intel Core i7","Intel Core i9","Ryzen 3","Ryzen 5","Ryzen 7","Ryzen 9","Unknown"],260,x=>cpu=x),Spec("RAM · GB",ram,["4","8","12","16","24","32","48","64","128"],105,x=>ram=x),Spec("Free GB",disk,["10","25","50","100","250","500","1000"],105,x=>disk=x),Btn("Detect",()=>{Hardware();Page(1);})),
-                Row(Filter(platform,"All stores",games.Select(x=>x.Store),x=>platform=x),Filter(genre,"All genres",games.Select(x=>x.Genre).Concat(["FPS","Horror","RPG","Sports","Strategy"]),x=>genre=x),Filter(players,"Any players",["Solo","Co-op","Multiplayer"],x=>players=x),Filter(look,"Any visuals",games.Select(x=>x.Look),x=>look=x),Filter(pace,"Any style",games.Select(x=>x.Pace),x=>pace=x)),
-                options,Text("Steam searches online in USD. Epic and Roblox use local picks. Hardware stays on this device. Check CPU and GPU requirements manually.",16,"#FFD9D8"))),results);Update();
+                Row(Pick(platform,["All stores","Steam","Epic"],x=>{platform=x;ClearFeed();Page(1);}),Filter(genre,"All genres",games.Select(x=>x.Genre).Concat(["FPS","Horror","RPG","Sports","Strategy"]),x=>genre=x),Filter(players,"Any players",["Solo","Co-op","Multiplayer"],x=>players=x),Filter(look,"Any visuals",games.Select(x=>x.Look),x=>look=x),Filter(pace,"Any style",games.Select(x=>x.Pace),x=>pace=x)),
+                options,Text("Steam searches online in USD. Epic uses local picks. Hardware stays on this device. Check CPU and GPU requirements manually.",16,"#FFD9D8"))),results);Update();
         }
     }
 }

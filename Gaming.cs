@@ -43,7 +43,7 @@ public partial class Shell
         File.AppendAllText(report,$"PASS Steam search: {items.Count} titles, {portal.Name}, {data.Image.Length} cover bytes, USD {data.Price}\n");
     }
     internal async Task TestHub(string path){
-        StartHub();hub!.Verify(path);await hub.VerifyMotion(path); File.AppendAllText(path,"\nPASS Aven selector, eight Gaming page layouts, isolated finder, launcher URI checks and DNS return\n");
+        StartHub();hub!.Verify(path);await hub.VerifyMotion(path);if(Environment.GetEnvironmentVariable("AVEN_TEST_ROBLOX")=="1")await hub.VerifyLiveExperiences(path); File.AppendAllText(path,"\nPASS Aven selector, eight Gaming page layouts, isolated finder, launcher URI checks and DNS return\n");
     }
     private sealed partial class Hub : Viewbox
     {
@@ -238,8 +238,9 @@ public partial class Shell
             var info=details.GetValueOrDefault(g.Key);
             var cost=info?.Price??g.Price;
             var caption=g.Store+(installed?"":"   /   "+(g.Genre=="All genres"?"Windows":g.Genre)+"   /   "+(cost==0?"Free to start":cost==null?"Check price":"US $"+cost.Value.ToString("0.00")));
+            if(g.Store=="Roblox")caption="Roblox experience";
             var desc=Col(Text(g.Name,22,"#FFFFFF",true),Text(caption,17,"#FFCBC9"));desc.Width=installed?240:258;
-            var row=Row(desc,Btn(installed?"Play":"Store page",()=>{if(installed)Launch(g);else Open(g.Link);},true));
+            var row=Row(desc,Btn(installed?"Play":g.Store=="Roblox"?"Open Roblox":"Store page",()=>{if(installed)Launch(g);else Open(g.Link);},true));
             if(!opt.Saved.ContainsKey(g.Key))row.Children.Add(Btn("Save",()=>{if(!installed&&!opt.Discoveries.Any(x=>x.Key==g.Key))opt.Discoveries.Add(g);opt.Saved[g.Key]="Want to play";Page(page);Save();}));
             else{
                 row.Children.Add(Pick(opt.Saved[g.Key],["Want to play","Playing","Completed","Favorites"],s=>{opt.Saved[g.Key]=s;Save();},178));
@@ -248,16 +249,16 @@ public partial class Shell
             if(g.Store=="Local")row.Children.Add(Btn("Unlist",()=>{opt.Manual.Remove(g.Id);opt.Recent.RemoveAll(x=>x.Key==g.Key);opt.Saved.Remove(g.Key);opt.Discoveries.RemoveAll(x=>x.Key==g.Key);Page(page);Save();}));
             var content=Col(row);if(installed) return InstalledRow(g,content);
             if(!installed){
-                if(g.Summary!="")content.Children.Add(Text(g.Summary+"   ·   "+g.Players,17,"#FFDAD9"));
+                if(g.Summary!="")content.Children.Add(Text(g.Summary+(g.Players==""?"":"   ·   "+g.Players),17,"#FFDAD9"));
                 Image? cover=null;
                 if(info?.Image is byte[] data){
-                    try{var img=new BitmapImage();using var stream=new MemoryStream(data);img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.StreamSource=stream;img.DecodePixelWidth=280;img.EndInit();cover=new Image{Source=img,Width=220,Margin=new Thickness(0,0,20,0),VerticalAlignment=VerticalAlignment.Top};}catch(Exception e)when(e is IOException or NotSupportedException or ArgumentException){}
+                    try{var img=new BitmapImage();using var stream=new MemoryStream(data);img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.StreamSource=stream;img.DecodePixelWidth=g.Store=="Roblox"?150:280;img.EndInit();cover=new Image{Source=img,Width=g.Store=="Roblox"?125:220,Margin=new Thickness(0,0,20,0),VerticalAlignment=VerticalAlignment.Top};}catch(Exception e)when(e is IOException or NotSupportedException or ArgumentException){}
                 }
                 if(info!=null&&info.Specs!=""){
                     var more=new Expander{Header=Text("Minimum requirements",17,"#FFDEDC"),Content=Text(info.Specs,16,"#FFE0E0")};
                     content.Children.Add(more);
                 }
-                content.Children.Add(Text(Compatibility(info),16,"#FFB7A7"));
+                if(g.Store!="Roblox")content.Children.Add(Text(Compatibility(info),16,"#FFB7A7"));
                 if(cover!=null){content.Width=744;return Card(Row(cover,content));}
             }
             return Card(content);
@@ -280,7 +281,7 @@ public partial class Shell
         bool Match(PlayItem x){
             var cost=details.GetValueOrDefault(x.Key)?.Price??x.Price;
             bool Filter(string choice,string actual)=>choice.StartsWith("All ")||choice.StartsWith("Any ")||actual.Contains(choice,StringComparison.OrdinalIgnoreCase);
-            return x.Name.Contains(search,StringComparison.OrdinalIgnoreCase)&&Filter(platform,x.Store)&&Filter(genre,x.Genre)&&Filter(players,x.Players)&&Filter(look,x.Look)&&Filter(pace,x.Pace)
+            return x.Store!="Roblox"&&x.Name.Contains(search,StringComparison.OrdinalIgnoreCase)&&Filter(platform,x.Store)&&Filter(genre,x.Genre)&&Filter(players,x.Players)&&Filter(look,x.Look)&&Filter(pace,x.Pace)
                 &&(price=="Any price"||price=="Free"&&cost==0||price=="Paid"&&(cost>0||cost==null))
                 &&(budget==""||cost!=null&&Number(budget)>=(double)cost.Value);
         }
@@ -451,7 +452,7 @@ public partial class Shell
             win.Closed+=(_,_)=>{Pause();pulse.Stop();};
             if(win.ShowDialog()==true)Page(3);
         }
-        public void Verify(string report){ opt.Motion=false; OrbRoom.Verify(report);LauncherWindows.Verify(report);
+        public void Verify(string report){ opt.Motion=false; OrbRoom.Verify(report);LauncherWindows.Verify(report);VerifyExperiences(report);
             for(int i=-1;i<8;i++){Page(i);host.UpdateLayout();host.Capture(report+"."+i+".png");}
             budget="0";platform="Steam";
             if(Compatibility(new(null,1000000000,1000000000,"",null)).StartsWith("RAM"))throw new InvalidDataException("Requirements check");
