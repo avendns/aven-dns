@@ -130,7 +130,7 @@ public partial class Shell
         public void Start(){if(opt.Start=="Aven DNS")Return();else Page(opt.Start=="Aven Gaming"?0:-1);}
         void Reset(){
             EndReveal();
-            lookup?.Cancel();renderResults=null;stop?.Invoke();stop=null;refresh=null;timer.Stop();body.Children.Clear();stage.Children.Clear();
+            lookup?.Cancel();lookup=null;finderScroll=null;renderResults=null;stop?.Invoke();stop=null;refresh=null;timer.Stop();body.Children.Clear();stage.Children.Clear();
             if(body.Parent is ScrollViewer old)old.Content=null;
             if(note.Parent is Panel panel)panel.Children.Remove(note);
             note.Text=blocked?"Gaming preferences unavailable. Changes are temporary.":"";
@@ -159,13 +159,16 @@ public partial class Shell
             var side=Col(Text("Aven",39,"#FFFFFF",true),Text("G A M I N G",17,"#FF908C",true));
             side.Margin=new Thickness(22,30,16,0);side.VerticalAlignment=VerticalAlignment.Top;
             for(int j=0;j<pages.Length;j++){int n=j;var button=Btn(pages[j],()=>Page(n),index==j,230,j);button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Height=55;if(j==0)button.Margin=new Thickness(0,40,0,5);side.Children.Add(button);}
-            side.Children.Add(Btn("Menu",()=>Page(-1),true,230));
+            var menuButton=Btn("Menu",()=>Page(-1),true,230);
+            menuButton.Height=55;menuButton.HorizontalAlignment=HorizontalAlignment.Left;
+            menuButton.VerticalAlignment=VerticalAlignment.Bottom;menuButton.Margin=new Thickness(22,0,0,25);
 
-            stage.Children.Add(new Border{Width=276,Background=Fade("#5F0710","#0A0304"),HorizontalAlignment=HorizontalAlignment.Left,Child=side});
+            stage.Children.Add(new Border{Width=276,Background=Fade("#5F0710","#0A0304"),HorizontalAlignment=HorizontalAlignment.Left,Child=side});stage.Children.Add(menuButton);
             var main=new Grid{Margin=new Thickness(315,26,22,18)};
             main.Children.Add(new Border{Child=Row(Icon(icons[index],39,"#FF7A72"),Text(pages[index],39,"#FFFFFF",true)),VerticalAlignment=VerticalAlignment.Top});
             var scroll=new ScrollViewer{Content=body,Margin=new Thickness(0,86,0,48),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             main.Children.Add(scroll);note.VerticalAlignment=VerticalAlignment.Bottom;main.Children.Add(note);stage.Children.Add(main);
+            if(index==1){finderScroll=scroll;scroll.ScrollChanged+=ScrollFinder;}
             if(Animate)main.BeginAnimation(OpacityProperty,new DoubleAnimation(.36,1,TimeSpan.FromMilliseconds(225)));
             switch(index){case 0:Home();break;case 1:Finder();break;case 2:Launcher();break;case 3:Trainer();break;case 4:Mode();break;case 5:Performance();break;case 6:Favorites();break;case 7:Settings();break;}
             if(refresh!=null){refresh();timer.Start();}
@@ -337,13 +340,15 @@ public partial class Shell
             var slider=new Slider{Minimum=.5,Maximum=2,Value=opt.Sens,Width=230,Margin=new Thickness(10)};
             slider.ValueChanged+=(_,_)=>{opt.Sens=slider.Value;sensitivity.Text=opt.Sens.ToString("F2")+"×";};
             StackPanel Menu(string title,string current,string[] list,Action<string> action)=>Col(Text(title,17,"#FFBCB4"),Pick(current,list,s=>{action(s);Save();}));
-            Add(Card(Col(Row(Menu("Exercise",mode,["Grid Reflex","Tracking","Precision","Reaction","Speed Challenge"],v=>mode=v),
+            var preview=new OrbRoom(opt.Size,opt.Background){Width=355,Height=178};preview.Place(.59,.43,7);
+            Add(Card(Row(preview,Col(Text("   3D   /   Orbit room",29,"#FFFFFF",true),Text("    Practice across changing distances.",19,"#FFCED0"),Text("    Nearer spheres look larger. Farther ones need more precision.",17,"#FFCED0"))),double.NaN,"#4A040A"),
+                Card(Col(Row(Menu("Exercise",mode,["Grid Reflex","Tracking","Precision","Reaction","Speed Challenge"],v=>mode=v),
                 Menu("Seconds",opt.Duration+"",["15","30","60","90"],v=>opt.Duration=int.Parse(v)),
-                Menu("Size · px",opt.Size+"",["32","42","54","68"],v=>opt.Size=int.Parse(v)),
+                Menu("Orb size",opt.Size+"",["32","42","54","68"],v=>{opt.Size=int.Parse(v);Page(3);}),
                 Menu("Speed",opt.Difficulty,["Easy","Normal","Hard"],v=>opt.Difficulty=v)),
-                Row(Menu("Aim shape",opt.Sight,["Cross","Circle","Dot"],v=>opt.Sight=v),Menu("Color",opt.Color,["Cyan","Magenta","Lime"],v=>opt.Color=v),Menu("Background",opt.Background,["Midnight","Violet","Black"],v=>opt.Background=v)),
-                Row(Text("Sensitivity"),slider,sensitivity,Btn("Start",()=>{Save();Arena(false);},true),Btn("Fullscreen",()=>{Save();Arena(true);})),
-                Text("Click the targets. In Tracking, hold the button over the moving circle. Press Esc to cancel.",17,"#FFCED0")),double.NaN,"#760716"),
+                Row(Menu("Aim shape",opt.Sight,["Cross","Circle","Dot"],v=>opt.Sight=v),Menu("Color",opt.Color,["Cyan","Magenta","Lime"],v=>opt.Color=v),Menu("Background",opt.Background,["Midnight","Violet","Black"],v=>{opt.Background=v;Page(3);})),
+                Row(Text("Sensitivity"),slider,sensitivity,Btn("Start 3D",()=>{Save();Arena(false);},true),Btn("Fullscreen",()=>{Save();Arena(true);})),
+                Text("Click the spheres at different depths. For Tracking, hold the button over the moving sphere. Press Esc to cancel.",17,"#FFCED0")),double.NaN,"#760716"),
                 Text("Training history",24,"#FFFFFF",true));
             if(opt.History.Count==0)Add(Text("Finish a session to see scores and accuracy trends."));
             else{
@@ -361,30 +366,33 @@ public partial class Shell
             var layout=new DockPanel{Background=Ink("#240408")};DockPanel.SetDock(status,Dock.Top);layout.Children.Add(status);layout.Children.Add(field);
             var win=new Window{Owner=host,Title="Aven · "+mode,Width=970,Height=620,MinWidth=500,MinHeight=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,WindowStyle=full?WindowStyle.None:WindowStyle.SingleBorderWindow,WindowState=full?WindowState.Maximized:WindowState.Normal,Content=layout};
             double size=mode=="Precision"?opt.Size*.6:opt.Size;
-            var target=new Ellipse{Width=size,Height=size,Fill=Fade("#FF665A","#D0000B"),Stroke=Brushes.White,StrokeThickness=2};
+            var room=new OrbRoom(size,opt.Background){Visible=false};
+            field.SizeChanged+=(_,_)=>{room.Width=field.ActualWidth;room.Height=field.ActualHeight;};
             var sight=Icon(opt.Sight=="Circle"?"M1,10A9,9 0 1 1 19,10A9,9 0 1 1 1,10Z":"M0,10H20M10,0V20",opt.Sight=="Dot"?5:23,opt.Color);
-            field.Children.Add(target);field.Children.Add(sight);
+            field.Children.Add(room);field.Children.Add(sight);
             var watch=new Stopwatch();double appeared=0,next=0,sum=0,last=0;
-            int hits=0,shots=0;XY aim=new(),prev=new(),center=new();bool moving=mode=="Tracking";
+            int hits=0,shots=0;XY aim=new();bool moving=mode=="Tracking";
             var pulse=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(moving?16:32)};
             void Place(){
-                double w=Math.Max(1,field.ActualWidth-100),h=Math.Max(1,field.ActualHeight-100);
                 double speed=opt.Difficulty=="Easy"?1:opt.Difficulty=="Hard"?2.7:1.75;
                 double t=watch.Elapsed.TotalSeconds*speed;
                 double X()=>mode=="Grid Reflex"?Random.Shared.Next(5)/4d:Random.Shared.NextDouble();
-                center=new XY(50+w*(moving?.5+.48*Math.Sin(t):X()),50+h*(moving?.5+.48*Math.Cos(t*1.6):X()));
-                Canvas.SetLeft(target,center.X-size/2);Canvas.SetTop(target,center.Y-size/2);
+                room.Place(moving?.5+.47*Math.Sin(t):X(),moving?.5+.47*Math.Cos(t*1.6):X(),moving?10+3.5*Math.Sin(t*.72):6.5+Random.Shared.NextDouble()*7);
             }
-            void Spawn(){Place();appeared=watch.Elapsed.TotalMilliseconds;target.Visibility=mode=="Reaction"?Visibility.Hidden:Visibility.Visible;next=appeared+Random.Shared.Next(500,1800);}
-            bool Hit()=>target.IsVisible&&(center-aim).Length<=size/2;
-            field.MouseEnter+=(_,e)=>{if(watch.IsRunning)prev=aim=e.GetPosition(field);};
-            field.MouseMove+=(_,e)=>{
-                var p=e.GetPosition(field);
-                if(!watch.IsRunning){prev=aim=p;watch.Start();Spawn();pulse.Start();}
-                aim=new XY(Math.Clamp(aim.X+(p.X-prev.X)*opt.Sens,0,field.ActualWidth),Math.Clamp(aim.Y+(p.Y-prev.Y)*opt.Sens,0,field.ActualHeight));prev=p;
+            void Spawn(){Place();appeared=watch.Elapsed.TotalMilliseconds;room.Visible=mode!="Reaction";next=appeared+Random.Shared.Next(500,1800);}
+            bool Hit()=>room.Intersects(aim);
+            double Map(double value,double length){
+                double k=Math.Clamp(opt.Sens,.5,2);
+                double x=Math.Clamp(2*value/Math.Max(1,length)-1,-1,1);
+                return length*.5*(1+x*k/(1+(k-1)*Math.Abs(x)));
+            }
+            void Aim(XY p){
+                aim=new XY(Map(p.X,field.ActualWidth),Map(p.Y,field.ActualHeight));
                 Canvas.SetLeft(sight,aim.X-sight.Width/2);Canvas.SetTop(sight,aim.Y-sight.Height/2);
-            };
-            field.MouseLeftButtonDown+=(_,_)=>{
+            }
+            field.MouseMove+=(_,e)=>{if(!watch.IsRunning){watch.Start();Spawn();pulse.Start();}Aim(e.GetPosition(field));};
+            field.MouseLeftButtonDown+=(_,e)=>{
+                Aim(e.GetPosition(field));
                 if(!watch.IsRunning||moving||watch.Elapsed.TotalSeconds>=opt.Duration)return;
                 shots++;
                 if(Hit()){hits++;sum+=watch.Elapsed.TotalMilliseconds-appeared;if(opt.Sound)System.Media.SystemSounds.Asterisk.Play();Spawn();}
@@ -392,9 +400,9 @@ public partial class Shell
             };
             pulse.Tick+=(_,_)=>{
                 var now=watch.Elapsed.TotalMilliseconds;
-                if(now>=opt.Duration*1000){pulse.Stop();opt.History.Add(new(mode,hits,shots,opt.Duration,DateTime.Now,moving||hits==0?null:sum/hits));Save();win.DialogResult=true;return;}
+                if(now>=opt.Duration*1000){pulse.Stop();opt.History.Add(new(mode+" 3D",hits,shots,opt.Duration,DateTime.Now,moving||hits==0?null:sum/hits));Save();win.DialogResult=true;return;}
                 if(moving){Place();if(now-last>=100){last=now;shots++;if(field.IsMouseOver&&Mouse.LeftButton==MouseButtonState.Pressed&&Hit())hits++;}}
-                else if(!target.IsVisible&&now>=next){target.Visibility=Visibility.Visible;appeared=now;}
+                else if(!room.Visible&&now>=next){room.Visible=true;appeared=now;}
                 else if(mode=="Speed Challenge"&&now-appeared>(opt.Difficulty=="Hard"?600:opt.Difficulty=="Easy"?1500:950)){shots++;Spawn();}
                 status.Text=$"   {mode}    /    {opt.Duration-now/1000:F1}s    /    {hits} hits    /    {shots-hits} misses    /    Esc to cancel";
             };
@@ -402,7 +410,7 @@ public partial class Shell
             win.Closed+=(_,_)=>pulse.Stop();
             if(win.ShowDialog()==true)Page(3);
         }
-        public void Verify(string report){ opt.Motion=false;
+        public void Verify(string report){ opt.Motion=false; OrbRoom.Verify(report);
             for(int i=-1;i<8;i++){Page(i);host.UpdateLayout();host.Capture(report+"."+i+".png");}
             budget="0";platform="Steam";
             if(Compatibility(new(null,1000000000,1000000000,"",null)).StartsWith("RAM"))throw new InvalidDataException("Requirements check");

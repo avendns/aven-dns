@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace Nexus.Aurora;
 
-internal record PlayItem(string Name,string Store,string Id,string Genre="",string Players="",string Look="",string Pace="",decimal? Price=null,string Summary="",string? Executable=null)
+internal record PlayItem(string Name,string Store,string Id,string Genre="",string Players="",string Look="",string Pace="",decimal? Price=null,string Summary="",string? Executable=null,string? Thumbnail=null)
 {
     public string Key => Store+":"+Id;
     public string Link => Store switch {
@@ -81,6 +81,9 @@ internal static partial class PlayData
         byte[]? art=null;
         if(data.TryGetProperty("header_image",out var img)&&Uri.TryCreate(img.GetString(),UriKind.Absolute,out var uri)&&uri.Scheme=="https"&& (uri.Host.EndsWith(".steamstatic.com",StringComparison.OrdinalIgnoreCase)||uri.Host.EndsWith(".akamaihd.net",StringComparison.OrdinalIgnoreCase)))
             try{art=await Download(uri.AbsoluteUri,cancel);}catch(HttpRequestException){}catch(TaskCanceledException){}
+        if(art==null&&game.Thumbnail!=null){
+            try{art=await Download(game.Thumbnail,cancel);}catch(HttpRequestException){}catch(TaskCanceledException){}
+        }
         return new(price,Gigabytes(specs,@"Memory:\s*([\d.]+)\s*(GB|MB)"),Gigabytes(specs,@"Storage:\s*([\d.]+)\s*(GB|MB)"),specs,art);
     }
     static string[] Files(string dir,string pattern){

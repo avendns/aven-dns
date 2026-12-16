@@ -34,7 +34,7 @@ internal static partial class PlayData
     internal static async Task<List<PlayItem>> Search(string term,string genre,string players,string look,string pace,string price,int offset,CancellationToken cancel){
         var tags=new Dictionary<string,int>{{"Racing",699},{"Simulation",599},{"Survival",1662},{"Adventure",21},{"Action",19},{"Puzzle",1664},{"Platformer",1625},{"FPS",1663},{"Horror",1667},{"RPG",122},{"Sports",701},{"Strategy",9},{"Pixel",3964},{"3D",4191},{"Stylized",4252},{"Relaxed",1654},{"Story",1742},{"Competitive",3878}};
         var filters=new[]{genre,look,pace}.Where(tags.ContainsKey).Select(x=>tags[x]).Distinct();
-        string url="https://store.steampowered.com/search/results/?json=1&cc=us&l=english&category1=998&os=win&count=12&start="+offset+"&term="+Uri.EscapeDataString(term)+"&tags="+string.Join(",",filters);
+        string url="https://store.steampowered.com/search/results/?json=1&cc=us&l=english&category1=998&os=win&page="+(offset+1)+"&term="+Uri.EscapeDataString(term)+"&tags="+string.Join(",",filters);
         url+=players switch{"Solo"=>"&category2=2","Multiplayer"=>"&category2=1","Co-op"=>"&category2=9",_=>""};
         url+=price switch{"Free"=>"&maxprice=free","Paid"=>"&hidef2p=1",_=>""};
         using var doc=JsonDocument.Parse(await Download(url,cancel));
@@ -42,10 +42,11 @@ internal static partial class PlayData
         foreach(var item in doc.RootElement.GetProperty("items").EnumerateArray()){
             string logo=item.GetProperty("logo").GetString()??"";
             var m=Regex.Match(logo,@"/apps/([0-9]+)/");
-            if(m.Success&&item.GetProperty("name").GetString() is string name)list.Add(new(name,"Steam",m.Groups[1].Value,genre,players,look,pace));
+            if(m.Success&&item.GetProperty("name").GetString() is string name)list.Add(new(name,"Steam",m.Groups[1].Value,genre,players,look,pace,Thumbnail:logo));
         }
-        return list.DistinctBy(x=>x.Id).Take(12).ToList();
+        return list.DistinctBy(x=>x.Id).ToList();
     }
+    internal static Task<byte[]> Thumbnail(PlayItem game,CancellationToken cancel)=>Download(game.Thumbnail!,cancel);
     internal static byte[]? Cover(PlayItem game){
         if(game.Store=="Steam"&&Regex.IsMatch(game.Id,@"^\d+$")&&Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam","SteamPath",null) is string root){
             string cache=Path.Combine(root,"appcache","librarycache");

@@ -224,7 +224,7 @@ public partial class Shell : Window
 
     private void ShowPage(int index)
     {
-        Move((TranslateTransform)Indicator.RenderTransform, TranslateTransform.YProperty, index * 55, 260);
+        Move((TranslateTransform)Indicator.RenderTransform, TranslateTransform.YProperty, (index==4?695:(index>4?index-1:index)*55), 260);
         var next = PageFor(index);
         if (ReferenceEquals(next, shown)) return;
         var old = shown;
@@ -614,7 +614,7 @@ public partial class Shell : Window
         var names = new[] { "dashboard", "explorer", "monitor", "traffic", "gaming", "diagnostics", "profiles", "settings", "speed" };
         int index = Math.Max(0, Array.IndexOf(names, page));
         for (int i = 0; i < names.Length; i++) PageFor(i).Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
-        ((TranslateTransform)Indicator.RenderTransform).Y = index * 55;
+        ((TranslateTransform)Indicator.RenderTransform).Y = (index==4?695:(index>4?index-1:index)*55);
     }
 
     internal void Capture(string path)
