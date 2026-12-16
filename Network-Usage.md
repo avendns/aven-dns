@@ -1,4 +1,4 @@
-# Aven DNS Network Usage
+# Aven Network Usage
 
 Open Network Usage and choose Start monitoring. Windows administrator approval allows a temporary ETW helper to measure IPv4 and IPv6 TCP and UDP usage. The helper sends only live per-process counts and reported remote addresses to Aven through a private local pipe. Stop monitoring ends the capture. Closing Aven ends it as well. Capture does not save packet contents, browsing history, connection snapshots or logs to disk.
 
