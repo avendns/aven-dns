@@ -317,7 +317,7 @@ public partial class Shell
             canvas.Children.Add(tick);
         }
         Draw(p => p.A, Brushes.DeepSkyBlue, unit == "ms" ? "DNS response" : "Download");
-        Draw(p => p.B, Brushes.Violet, unit == "ms" ? "Router response" : "Upload");
+        Draw(p => p.B, Brushes.RoyalBlue, unit == "ms" ? "Router response" : "Upload");
 
         void Draw(Func<(double? A, double? B), double?> value, Brush brush, string series)
         {

@@ -51,7 +51,7 @@ internal static class Entry
                 shell.Left = shell.Top = -20000;
                 shell.Loaded += async (_, _) =>
                 {
-                    try { await shell.VerifyPresentation(report); shell.TestHub(report); if(Environment.GetEnvironmentVariable("AVEN_TEST_STORE")=="1") await shell.VerifySteam(report); }
+                    try { await shell.VerifyPresentation(report); await shell.TestHub(report); if(Environment.GetEnvironmentVariable("AVEN_TEST_STORE")=="1") await shell.VerifySteam(report); }
                     catch (Exception error) { File.WriteAllText(report, error.ToString()); Environment.ExitCode = 1; }
                     finally { shell.Close(); }
                 };
@@ -138,12 +138,14 @@ public partial class Shell : Window
             bool down = button.IsPressed && button.IsEnabled;
             Move(scale, ScaleTransform.ScaleXProperty, down ? .97 : 1, down ? 80 : 220);
             Move(scale, ScaleTransform.ScaleYProperty, down ? .97 : 1, down ? 80 : 220);
-            Move(light, OpacityProperty, down ? .23 : button.IsMouseOver && button.IsEnabled ? .14 : 0, 140);
+            Move(light, OpacityProperty, down ? .32 : (button.IsMouseOver || button.IsKeyboardFocused) && button.IsEnabled ? .2 : 0, down ? 65 : 195);
         }
         EventHandler changed = (_, _) => Update();
         pressed.AddValueChanged(button, changed);
         button.MouseEnter += (_, _) => Update();
         button.MouseLeave += (_, _) => Update();
+        button.GotKeyboardFocus += (_, _) => Update();
+        button.LostKeyboardFocus += (_, _) => Update();
         Closed += (_, _) => pressed.RemoveValueChanged(button, changed);
     }
 
@@ -183,7 +185,7 @@ public partial class Shell : Window
     {
         if (sender is not Popup { PlacementTarget: FrameworkElement control }) return;
         // The popup has closed and returned keyboard focus. Fade the selection surface back to rest.
-        if (!SystemParameters.ClientAreaAnimation) return;
+        if (!MotionEnabled) return;
         control.Opacity = .82;
         Move(control, OpacityProperty, 1, 150);
     }
@@ -197,8 +199,8 @@ public partial class Shell : Window
             motion = new TranslateTransform();
             panel.RenderTransform = motion;
         }
-        panel.Opacity = SystemParameters.ClientAreaAnimation ? .65 : 1;
-        motion.Y = SystemParameters.ClientAreaAnimation ? -4 : 0;
+        panel.Opacity = MotionEnabled ? .65 : 1;
+        motion.Y = MotionEnabled ? -4 : 0;
         Move(panel, OpacityProperty, 1, 140);
         Move(motion, TranslateTransform.YProperty, 0, 170);
     }
@@ -209,7 +211,7 @@ public partial class Shell : Window
         double current = (double)control.GetValue(property);
         target.BeginAnimation(property, null);
         control.SetValue(property, value);
-        if (!SystemParameters.ClientAreaAnimation || current == value) return;
+        if (!MotionEnabled || current == value) return;
         target.BeginAnimation(property, new DoubleAnimation(current, value, TimeSpan.FromMilliseconds(ms))
         { FillBehavior = FillBehavior.Stop, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } },
         HandoffBehavior.SnapshotAndReplace);
@@ -244,7 +246,7 @@ public partial class Shell : Window
         Move(next, OpacityProperty, 1, 260);
         Move((TranslateTransform)next.RenderTransform, TranslateTransform.XProperty, 0, 260);
         Move(old, OpacityProperty, 0, 220);
-        if (!SystemParameters.ClientAreaAnimation) { old.Visibility = Visibility.Collapsed; return; }
+        if (!MotionEnabled) { old.Visibility = Visibility.Collapsed; return; }
         var finish = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(225) };
         finish.Tick += (_, _) => { finish.Stop(); if (!ReferenceEquals(old, shown)) old.Visibility = Visibility.Collapsed; };
         finish.Start();
@@ -315,7 +317,7 @@ public partial class Shell : Window
             session.Profile.Preferences.Mode != OperatingMode.MonitorOnly;
         RunDiagnostics.IsEnabled = ready;
         ExportDiagnostics.IsEnabled = session.Report is not null && !diagnosticsRunning;
-        DiagnosticProgress.Visibility = diagnosticsRunning && SystemParameters.ClientAreaAnimation ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticProgress.Visibility = diagnosticsRunning && MotionEnabled ? Visibility.Visible : Visibility.Collapsed;
         var diagnostic = session.Report;
         DiagnosticDns.Text = Result(diagnostic?.Dns is { } dns ? dns == QueryStatus.Success : null);
         DiagnosticGateway.Text = Result(diagnostic?.Gateway is { } gateway ? gateway == System.Net.NetworkInformation.IPStatus.Success : null);
@@ -332,7 +334,7 @@ public partial class Shell : Window
     {
         if (Notice.Text == message) return;
         Notice.Text = message;
-        Notice.Opacity = SystemParameters.ClientAreaAnimation ? .65 : 1;
+        Notice.Opacity = MotionEnabled ? .65 : 1;
         Move(Notice, OpacityProperty, 1, 150);
     }
 
@@ -361,7 +363,7 @@ public partial class Shell : Window
             cancel.Focus();
             WireButton(cancel);
             WireButton(confirm);
-            if (!SystemParameters.ClientAreaAnimation) return;
+            if (!MotionEnabled) return;
             body.Opacity = .55;
             var slide = new TranslateTransform(0, 7);
             body.RenderTransform = slide;
@@ -399,7 +401,7 @@ public partial class Shell : Window
         {
             bool handled = await DispatchCommand(command, chosen, session.Optimize, session.Apply, session.Benchmark, session.Diagnose);
             if (!handled) return;
-            if (SystemParameters.ClientAreaAnimation)
+            if (MotionEnabled)
             {
                 Notice.Opacity = .55;
                 Move(Notice, OpacityProperty, 1, 190);

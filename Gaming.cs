@@ -21,11 +21,14 @@ namespace Nexus.Aurora;
 
 public partial class Shell
 {
+    private static bool? motionChoice;
+    private static bool MotionEnabled=>motionChoice??SystemParameters.ClientAreaAnimation;
     private Hub? hub;
     private void StartHub(){
         var original=(UIElement)Content;
+        foreach(var element in VisualDescendants(original))if(element is Button b)WireButton(b);
         Content=null;
-        var root=new Grid();root.Children.Add(original);
+        var root=new Grid{ClipToBounds=true};root.Children.Add(original);
         hub=new Hub(this,original,connected);
         root.Children.Add(hub);Content=root;
         hub.Start();
@@ -39,8 +42,8 @@ public partial class Shell
         await hub!.CheckSearch(report);
         File.AppendAllText(report,$"PASS Steam search: {items.Count} titles, {portal.Name}, {data.Image.Length} cover bytes, USD {data.Price}\n");
     }
-    internal void TestHub(string path){
-        StartHub();hub!.Verify(path); File.AppendAllText(path,"\nPASS Aven selector, eight Gaming page layouts, isolated finder, launcher URI checks and DNS return\n");
+    internal async Task TestHub(string path){
+        StartHub();hub!.Verify(path);await hub.VerifyMotion(path); File.AppendAllText(path,"\nPASS Aven selector, eight Gaming page layouts, isolated finder, launcher URI checks and DNS return\n");
     }
     private sealed partial class Hub : Viewbox
     {
@@ -51,7 +54,7 @@ public partial class Shell
         readonly string file=FilePath.Combine(Program.Data,"gaming-v1.json");
         readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
         readonly Grid stage=new(){Width=1440,Height=870};
-        readonly TextBlock note=Text("",17,"#FFBCDB");
+        readonly TextBlock note=Text("",17,"#FFBEB7");
         readonly StackPanel body=new();
         readonly string[] pages={"Dashboard","Game Finder","Game Launcher","Aim Trainer","Gaming Mode","Performance","Favorites","Settings"};
         readonly string[] icons={"M3,3H10V10H3Z M14,3H21V10H14Z M3,14H10V21H3Z M14,14H21V21H14Z","M17,17L22,22 M18,10A8,8 0 1 1 2,10A8,8 0 1 1 18,10Z","M6,3L21,12L6,21Z","M12,1V7 M12,17V23 M1,12H7 M17,12H23 M20,12A8,8 0 1 1 4,12A8,8 0 1 1 20,12Z","M4,7Q5,4 9,6H15Q19,4 20,7L23,18Q22,22 17,16H7Q2,22 1,18Z M5,11H11 M8,8V14 M16,12H17 M18,9H19","M1,12H6L10,3L14,21L18,12H23","M12,21L3,12C-3,3 8,0 12,7C16,0 27,3 21,12Z","M2,6H22 M2,17H22 M7,3V9 M16,14V20"};
@@ -67,19 +70,32 @@ public partial class Shell
         string search="",platform="All stores",genre="All genres",players="Any players",look="Any visuals",pace="Any style",price="Any price",budget="";
         static Brush Ink(string s)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(s));
         static LinearGradientBrush Fade(string a,string b)=>new((Color)ColorConverter.ConvertFromString(a),(Color)ColorConverter.ConvertFromString(b),22);
-        static TextBlock Text(string s,double size=19,string color="#F6F5FF",bool bold=false)=>new(){Text=s,FontSize=size,Foreground=Ink(color),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6),VerticalAlignment=VerticalAlignment.Center};
+        static TextBlock Text(string s,double size=19,string color="#FFF8F8",bool bold=false)=>new(){Text=s,FontSize=size,Foreground=Ink(color),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6),VerticalAlignment=VerticalAlignment.Center};
         static StackPanel Row(params UIElement[] items){var r=new StackPanel{Orientation=Orientation.Horizontal};foreach(var item in items)r.Children.Add(item);return r;}
         static StackPanel Col(params UIElement[] items){var r=new StackPanel();foreach(var item in items)r.Children.Add(item);return r;}
-        static Border Card(UIElement content,double w=double.NaN,string a="#211F42",string b="#10142B")=>new(){Background=Fade(a,b),CornerRadius=new CornerRadius(22),BorderBrush=Ink("#444469"),BorderThickness=new Thickness(1),Padding=new Thickness(22,16,22,18),Margin=new Thickness(0,0,15,16),Child=content,Width=w};
-        static VectorPath Icon(string d,int size=23,string color="#D9CEFF")=>new(){Data=Geometry.Parse(d),Stroke=Ink(color),StrokeThickness=2,Stretch=Stretch.Uniform,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=size,Height=size,Margin=new Thickness(0,0,14,0)};
-        bool Animate=>opt.Motion && SystemParameters.ClientAreaAnimation;
+        static Border Card(UIElement content,double w=double.NaN,string a="#720B14",string b="#160508")=>new(){Background=Fade(a,b),CornerRadius=new CornerRadius(22),BorderBrush=Ink("#96212B"),BorderThickness=new Thickness(1),Padding=new Thickness(22,16,22,18),Margin=new Thickness(0,0,15,16),Child=content,Width=w};
+        static VectorPath Icon(string d,int size=23,string color="#FFDCD7")=>new(){Data=Geometry.Parse(d),Stroke=Ink(color),StrokeThickness=2,Stretch=Stretch.Uniform,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=size,Height=size,Margin=new Thickness(0,0,14,0)};
+        bool Animate=>opt.FollowWindowsMotion?SystemParameters.ClientAreaAnimation:opt.Motion;
         Button Btn(string s,Action click,bool primary=false,double w=double.NaN,int icon=-1){
             if(double.IsNaN(w))w=Math.Ceiling(new FormattedText(s,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),18,Brushes.White,1).Width)+40;
             var scale=new ScaleTransform();
-            var b=new Button{Content=icon<0?s:Row(Icon(icons[icon]),Text(s,19)),Width=w,MinHeight=46,Padding=new Thickness(15,6,15,6),Margin=new Thickness(0,4,10,5),Foreground=Brushes.White,Background=primary?Fade("#CE183C","#951B4B"):Fade("#292B50","#1B1E3B"),BorderBrush=Ink("#686398"),FontSize=18,Cursor=Cursors.Hand,RenderTransformOrigin=new XY(.5,.5),RenderTransform=scale};
+            var b=new Button{Content=icon<0?s:Row(Icon(icons[icon]),Text(s,19)),Width=w,MinHeight=46,Padding=new Thickness(15,6,15,6),Margin=new Thickness(0,4,10,5),Foreground=Brushes.White,Background=primary?Fade("#FF2333","#AB0012"):Fade("#951020","#45070A"),BorderBrush=Ink("#BE2A31"),FontSize=18,Cursor=Cursors.Hand,RenderTransformOrigin=new XY(.5,.5),RenderTransform=scale};
             System.Windows.Automation.AutomationProperties.SetName(b,s);
             void MoveTo(double value){if(!Animate)return;foreach(var prop in new[]{ScaleTransform.ScaleXProperty,ScaleTransform.ScaleYProperty})scale.BeginAnimation(prop,new DoubleAnimation(value,TimeSpan.FromMilliseconds(value<1?75:210)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});}
-            b.MouseEnter+=(_,_)=>MoveTo(1.02);b.MouseLeave+=(_,_)=>MoveTo(1);b.PreviewMouseDown+=(_,_)=>MoveTo(.965);b.PreviewMouseUp+=(_,_)=>MoveTo(1);
+            void Feedback(bool down=false){
+                bool hot=b.IsEnabled&&(b.IsMouseOver||b.IsKeyboardFocused);
+                MoveTo(down?.964:hot?1.022:1);
+                if(b.Template?.FindName("Light",b) is Border light){
+                    double amount=down?.36:hot?.21:0;
+                    if(Animate)light.BeginAnimation(OpacityProperty,new DoubleAnimation(amount,TimeSpan.FromMilliseconds(down?65:hot?165:250)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
+                    else {light.BeginAnimation(OpacityProperty,null);light.Opacity=amount;}
+                }
+            }
+            b.MouseEnter+=(_,_)=>Feedback();b.MouseLeave+=(_,_)=>Feedback();
+            b.GotKeyboardFocus+=(_,_)=>Feedback();b.LostKeyboardFocus+=(_,_)=>Feedback();
+            b.PreviewMouseLeftButtonDown+=(_,_)=>Feedback(true);b.PreviewMouseLeftButtonUp+=(_,_)=>Feedback();
+            b.PreviewKeyDown+=(_,e)=>{if(e.Key is Key.Space or Key.Enter)Feedback(true);};
+            b.PreviewKeyUp+=(_,_)=>Feedback();
             b.Click+=(_,_)=>click();return b;
         }
         static ComboBox Pick(string selected,IEnumerable<string> options,Action<string> set,double w=185){
@@ -92,14 +108,19 @@ public partial class Shell
         }
         public Hub(Shell shell,UIElement original,bool connected){
             host=shell;dns=original;live=connected;Child=stage;BackgroundSetup();
+            Resources["TrackInk"]=Ink("#180406");Resources["ThumbInk"]=Ink("#CF2835");
+            Resources["ControlSurface"]=Ink("#370609");Resources["ControlStroke"]=Ink("#BA2732");
+            Resources["AccentInk"]=Ink("#FFB0A4");Resources["ShineInk"]=Ink("#FFBBAA");
+            Resources[SystemColors.HighlightBrushKey]=Ink("#A90015");
             try{opt=live?LocalStore.Read<PlayOptions>(file)??new():new();
                 if(opt.Discoveries==null||opt.Manual==null||opt.History==null||opt.Recent==null||opt.Saved==null)throw new InvalidDataException();}
             catch(Exception ex) when(ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException){opt=new();blocked=true;}
+            motionChoice=opt.FollowWindowsMotion?null:opt.Motion;
             timer.Tick+=(_,_)=>{if(host.WindowState!=WindowState.Minimized)refresh?.Invoke();};
             shell.Closed+=(_,_)=>{stop?.Invoke();timer.Stop();};
         }
         void BackgroundSetup(){
-            stage.Background=Fade("#090C20","#260B1D");ClipToBounds=true;
+            stage.Background=Fade("#070506","#390206");ClipToBounds=true;
         }
         void Save(){
             if(!live)return;
@@ -108,6 +129,7 @@ public partial class Shell
         }
         public void Start(){if(opt.Start=="Aven DNS")Return();else Page(opt.Start=="Aven Gaming"?0:-1);}
         void Reset(){
+            EndReveal();
             lookup?.Cancel();renderResults=null;stop?.Invoke();stop=null;refresh=null;timer.Stop();body.Children.Clear();stage.Children.Clear();
             if(body.Parent is ScrollViewer old)old.Content=null;
             if(note.Parent is Panel panel)panel.Children.Remove(note);
@@ -117,11 +139,11 @@ public partial class Shell
         static Canvas Art(bool play){
             var c=new Canvas{Width=460,Height=155,ClipToBounds=true};
             for(int i=0;i<19;i++){
-                var wave=new VectorPath{Data=Geometry.Parse("M-12,112 C145,215 294,-36 470,47"),Stroke=Fade(play?"#FF402D":"#1851EF",play?"#FF77A0":"#27F4FE"),StrokeThickness=1.5,Opacity=.28+i*.025};
+                var wave=new VectorPath{Data=Geometry.Parse("M-12,112 C145,215 294,-36 470,47"),Stroke=Fade(play?"#FF402D":"#E61626",play?"#FF594C":"#FF7766"),StrokeThickness=1.5,Opacity=.28+i*.025};
                 Canvas.SetTop(wave,i*3-28);c.Children.Add(wave);
             }
-            var art=Icon(play?"M4,7Q5,4 9,6H15Q19,4 20,7L23,18Q22,22 17,16H7Q2,22 1,18Z M5,11H11 M8,8V14 M16,12H17 M18,9H19":"M2,4H22V10H2Z M2,14H22V20H2Z M6,7H7 M6,17H7",145,play?"#FFBBFA":"#8CF9FF");
-            art.StrokeThickness=5;art.Fill=Ink("#DA121332");art.RenderTransformOrigin=new XY(.5,.5);art.RenderTransform=new RotateTransform(-12);
+            var art=Icon(play?"M4,7Q5,4 9,6H15Q19,4 20,7L23,18Q22,22 17,16H7Q2,22 1,18Z M5,11H11 M8,8V14 M16,12H17 M18,9H19":"M2,4H22V10H2Z M2,14H22V20H2Z M6,7H7 M6,17H7",145,play?"#FFBCB0":"#FFAAA3");
+            art.StrokeThickness=5;art.Fill=Ink("#DA200103");art.RenderTransformOrigin=new XY(.5,.5);art.RenderTransform=new RotateTransform(-12);
             Canvas.SetLeft(art,154);c.Children.Add(art);return c;
         }
         public void Page(int index){
@@ -130,18 +152,18 @@ public partial class Shell
                 var split=new LinearGradientBrush{StartPoint=new System.Windows.Point(0,0),EndPoint=new System.Windows.Point(1,0)};
                 split.GradientStops.Add(new GradientStop(Color.FromRgb(4,20,49),.5));
                 split.GradientStops.Add(new GradientStop(Color.FromRgb(38,8,21),.5));
-                panel.Background=index<0?split:Ink("#0C0D20");
+                panel.Background=index<0?split:Ink("#080303");
             }
             Visibility=Visibility.Visible;dns.Visibility=Visibility.Collapsed;host.Title=index<0?"Aven":"Aven Gaming";
             if(index<0){SplitMenu();return;}
-            var side=Col(Text("Aven",39,"#FFFFFF",true),Text("G A M I N G",17,"#C995FF",true));
+            var side=Col(Text("Aven",39,"#FFFFFF",true),Text("G A M I N G",17,"#FF908C",true));
             side.Margin=new Thickness(22,30,16,0);side.VerticalAlignment=VerticalAlignment.Top;
             for(int j=0;j<pages.Length;j++){int n=j;var button=Btn(pages[j],()=>Page(n),index==j,230,j);button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Height=55;if(j==0)button.Margin=new Thickness(0,40,0,5);side.Children.Add(button);}
             side.Children.Add(Btn("Menu",()=>Page(-1),true,230));
 
-            stage.Children.Add(new Border{Width=276,Background=Fade("#151632","#0D1023"),HorizontalAlignment=HorizontalAlignment.Left,Child=side});
+            stage.Children.Add(new Border{Width=276,Background=Fade("#5F0710","#0A0304"),HorizontalAlignment=HorizontalAlignment.Left,Child=side});
             var main=new Grid{Margin=new Thickness(315,26,22,18)};
-            main.Children.Add(new Border{Child=Row(Icon(icons[index],39,"#EA98FF"),Text(pages[index],39,"#FFFFFF",true)),VerticalAlignment=VerticalAlignment.Top});
+            main.Children.Add(new Border{Child=Row(Icon(icons[index],39,"#FF7A72"),Text(pages[index],39,"#FFFFFF",true)),VerticalAlignment=VerticalAlignment.Top});
             var scroll=new ScrollViewer{Content=body,Margin=new Thickness(0,86,0,48),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             main.Children.Add(scroll);note.VerticalAlignment=VerticalAlignment.Bottom;main.Children.Add(note);stage.Children.Add(main);
             if(Animate)main.BeginAnimation(OpacityProperty,new DoubleAnimation(.36,1,TimeSpan.FromMilliseconds(225)));
@@ -150,9 +172,9 @@ public partial class Shell
             if(live && opt.Scan && !scanned && !scanning && index is 0 or 2)_=Scan();
         }
         void Add(params UIElement[] children){foreach(var child in children)body.Children.Add(child);}
-        Border Metric(string label,string value)=>Card(Col(Text(label,18,"#BCBEE2"),Text(value,28,"#F7F9FF",true)),342);
+        Border Metric(string label,string value)=>Card(Col(Text(label,18,"#FFD8D8"),Text(value,28,"#FFFAFA",true)),342);
         void Home(){
-            Add(Card(Row(Col(Text("YOUR LIBRARY",16,"#D7C6FF",true),Text("Ready to play?",40,"#FFFFFF",true),Row(Btn("Open launcher",()=>Page(2),true),Btn("Find a game",()=>Page(1)))),Art(true)),double.NaN,"#84203B","#261036"),
+            Add(Card(Row(Col(Text("YOUR LIBRARY",16,"#FFDBDA",true),Text("Ready to play?",40,"#FFFFFF",true),Row(Btn("Open launcher",()=>Page(2),true),Btn("Find a game",()=>Page(1)))),Art(true)),double.NaN,"#AC0016","#290103"),
                 Row(Metric("Library entries",scanned||opt.Manual.Count>0?AllGames().Count().ToString():"Not scanned"),Metric("Favorites",opt.Saved.Count.ToString()),Metric("Training sessions",opt.History.Count.ToString())),
                 Text("Recently launched",24,"#FFFFFF",true));
             if(opt.Recent.Count==0)Add(Card(Text("Launch a game from your library to see it here.")));
@@ -176,7 +198,7 @@ public partial class Shell
             if(page is 0 or 2)Page(page);
         }
         void Launcher(){
-            Add(Card(Col(Text("Installed games",26,"#FFFFFF",true),Text("Uses Steam and Epic on this PC. Their sign-in or update screens may appear. Roblox game pages open through Game Finder.",18,"#D0CFF1"),
+            Add(Card(Col(Text("Installed games",26,"#FFFFFF",true),Text("Uses Steam and Epic on this PC. Their sign-in or update screens may appear. Roblox game pages open through Game Finder.",18,"#FFDADA"),
                 Row(Btn("Scan libraries",()=>_=Scan(),true),Btn("Add local game",()=>{
                     var picker=new Microsoft.Win32.OpenFileDialog{Title="Choose a trusted game you installed",Filter="Application (*.exe)|*.exe",CheckFileExists=true};
                     if(picker.ShowDialog(host)==true){
@@ -207,7 +229,7 @@ public partial class Shell
             var info=details.GetValueOrDefault(g.Key);
             var cost=info?.Price??g.Price;
             var caption=g.Store+(installed?"":"   /   "+(g.Genre=="All genres"?"Windows":g.Genre)+"   /   "+(cost==0?"Free to start":cost==null?"Check price":"US $"+cost.Value.ToString("0.00")));
-            var desc=Col(Text(g.Name,22,"#FFFFFF",true),Text(caption,17,"#BDBCF0"));desc.Width=installed?240:258;
+            var desc=Col(Text(g.Name,22,"#FFFFFF",true),Text(caption,17,"#FFCBC9"));desc.Width=installed?240:258;
             var row=Row(desc,Btn(installed?"Play":"Store page",()=>{if(installed)Launch(g);else Open(g.Link);},true));
             if(!opt.Saved.ContainsKey(g.Key))row.Children.Add(Btn("Save",()=>{if(!installed&&!opt.Discoveries.Any(x=>x.Key==g.Key))opt.Discoveries.Add(g);opt.Saved[g.Key]="Want to play";Page(page);Save();}));
             else{
@@ -217,16 +239,16 @@ public partial class Shell
             if(g.Store=="Local")row.Children.Add(Btn("Unlist",()=>{opt.Manual.Remove(g.Id);opt.Recent.RemoveAll(x=>x.Key==g.Key);opt.Saved.Remove(g.Key);opt.Discoveries.RemoveAll(x=>x.Key==g.Key);Page(page);Save();}));
             var content=Col(row);if(installed) return InstalledRow(g,content);
             if(!installed){
-                if(g.Summary!="")content.Children.Add(Text(g.Summary+"   ·   "+g.Players,17,"#CDD5F4"));
+                if(g.Summary!="")content.Children.Add(Text(g.Summary+"   ·   "+g.Players,17,"#FFDAD9"));
                 Image? cover=null;
                 if(info?.Image is byte[] data){
                     try{var img=new BitmapImage();using var stream=new MemoryStream(data);img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.StreamSource=stream;img.DecodePixelWidth=280;img.EndInit();cover=new Image{Source=img,Width=220,Margin=new Thickness(0,0,20,0),VerticalAlignment=VerticalAlignment.Top};}catch(Exception e)when(e is IOException or NotSupportedException or ArgumentException){}
                 }
                 if(info!=null&&info.Specs!=""){
-                    var more=new Expander{Header=Text("Minimum requirements",17,"#D8C8FF"),Content=Text(info.Specs,16,"#CCC8E4")};
+                    var more=new Expander{Header=Text("Minimum requirements",17,"#FFDEDC"),Content=Text(info.Specs,16,"#FFE0E0")};
                     content.Children.Add(more);
                 }
-                content.Children.Add(Text(Compatibility(info),16,"#87EADF"));
+                content.Children.Add(Text(Compatibility(info),16,"#FFB7A7"));
                 if(cover!=null){content.Width=744;return Card(Row(cover,content));}
             }
             return Card(content);
@@ -257,7 +279,7 @@ public partial class Shell
             var entries=AllGames().Concat(PlayData.Catalog).Concat(opt.Discoveries).DistinctBy(x=>x.Key).Where(x=>opt.Saved.ContainsKey(x.Key)).ToList();
             if(entries.Count==0)Add(Card(Col(Text("Your collection starts here",27),Btn("Browse games",()=>Page(1),true))));
             foreach(var group in entries.GroupBy(x=>opt.Saved[x.Key])){
-                Add(Text(group.Key,23,"#D7BAFF",true));
+                Add(Text(group.Key,23,"#FFD6D0",true));
                 foreach(var game in group)Add(GameRow(game,AllGames().Any(x=>x.Key==game.Key)));
             }
         }
@@ -267,13 +289,13 @@ public partial class Shell
                 status.Text=(host.session.Gaming?"Active":"Off")+"   /   "+(host.session.Games.Length==0?"No supported game detected":string.Join(", ",host.session.Games));
                 toggle.Content=host.session.ForceGaming?"End manual mode":"Activate manually";toggle.IsEnabled=live&&!host.session.Changing;
             };
-            Add(Card(Col(status,Text("While active, Aven spaces out network checks and defers DNS optimization. It does not change game settings."),Row(toggle,Btn("Detection settings",()=>Page(7)))),double.NaN,"#431859"),
+            Add(Card(Col(status,Text("While active, Aven spaces out network checks and defers DNS optimization. It does not change game settings."),Row(toggle,Btn("Detection settings",()=>Page(7)))),double.NaN,"#920610"),
                 Card(Col(Text("Background monitoring",25),Text($"Gaming check interval   ·   {host.session.Profile.Preferences.GamingSeconds} seconds"),Text(host.session.Paused?"Monitoring is paused. Resume it in Aven DNS → Live Monitor.":"Monitoring is enabled. View network measurements in Performance."),Btn("Performance",()=>Page(5)))));
         }
         static UIElement Chart(List<double> data,double max){
-            var grid=new Canvas{Width=930,Height=138,Background=Ink("#11152A")};
-            for(int i=1;i<4;i++)grid.Children.Add(new Line{X1=0,X2=930,Y1=i*34,Y2=i*34,Stroke=Ink("#302C51")});
-            var line=new Polyline{Stroke=Fade("#3CDEFA","#EF66FC"),StrokeThickness=3};
+            var grid=new Canvas{Width=930,Height=138,Background=Ink("#0F0506")};
+            for(int i=1;i<4;i++)grid.Children.Add(new Line{X1=0,X2=930,Y1=i*34,Y2=i*34,Stroke=Ink("#6B1A21")});
+            var line=new Polyline{Stroke=Fade("#FF997D","#FF1D22"),StrokeThickness=3};
             for(int i=0;i<data.Count;i++)line.Points.Add(new XY(930d*i/Math.Max(1,data.Count-1),135-132*data[i]/Math.Max(1,max)));
             grid.Children.Add(line);return grid;
         }
@@ -292,13 +314,13 @@ public partial class Shell
                 }catch(System.Net.NetworkInformation.NetworkInformationException){network.Text="Adapter counters unavailable";}
             };
             Hardware();
-            Add(Card(Col(current,Text("CPU usage   ·   0–100%   /   Last 60 active samples",17,"#BDBBF3"),chart)),Card(Col(network,metrics)),Card(Col(Text(cpu),Text(gpu),Text("System drive   ·   "+disk+" GB free"))));
+            Add(Card(Col(current,Text("CPU usage   ·   0–100%   /   Last 60 active samples",17,"#FFCCCC"),chart)),Card(Col(network,metrics)),Card(Col(Text(cpu),Text(gpu),Text("System drive   ·   "+disk+" GB free"))));
         }
         void Settings(){
             Button Toggle(string label,bool value,Action<bool> apply)=>Btn(label+"   ·   "+(value?"On":"Off"),()=>{apply(!value);Page(7);Save();},value,450);
             Add(Card(Col(Text("Startup",26),Pick(opt.Start,["Ask each time","Aven DNS","Aven Gaming"],s=>{opt.Start=s;Save();},300),
                 Row(Toggle("Scan installed games",opt.Scan,x=>opt.Scan=x),Toggle("Minimize after launch",opt.Minimize,x=>opt.Minimize=x)),
-                Row(Toggle("Gaming transitions",opt.Motion,x=>opt.Motion=x),Toggle("Trainer sounds",opt.Sound,x=>opt.Sound=x)))),
+                Row(Pick(opt.FollowWindowsMotion?"Motion · Windows":opt.Motion?"Motion · On":"Motion · Off",["Motion · On","Motion · Off","Motion · Windows"],x=>{opt.FollowWindowsMotion=x=="Motion · Windows";opt.Motion=x=="Motion · On";motionChoice=opt.FollowWindowsMotion?null:opt.Motion;Save();},448),Toggle("Trainer sounds",opt.Sound,x=>opt.Sound=x)))),
                 Card(Col(Text("Game detection",25),Text("Uses the same preference as Aven DNS. Supported games automatically enter Gaming Mode until they exit."),
                 Btn("Automatic detection   ·   "+(host.session.AutoDetect?"On":"Off"),()=>{
                     if(!live)return;
@@ -314,14 +336,14 @@ public partial class Shell
             var sensitivity=Text(opt.Sens.ToString("F2")+"×");
             var slider=new Slider{Minimum=.5,Maximum=2,Value=opt.Sens,Width=230,Margin=new Thickness(10)};
             slider.ValueChanged+=(_,_)=>{opt.Sens=slider.Value;sensitivity.Text=opt.Sens.ToString("F2")+"×";};
-            StackPanel Menu(string title,string current,string[] list,Action<string> action)=>Col(Text(title,17,"#CEBFFA"),Pick(current,list,s=>{action(s);Save();}));
+            StackPanel Menu(string title,string current,string[] list,Action<string> action)=>Col(Text(title,17,"#FFBCB4"),Pick(current,list,s=>{action(s);Save();}));
             Add(Card(Col(Row(Menu("Exercise",mode,["Grid Reflex","Tracking","Precision","Reaction","Speed Challenge"],v=>mode=v),
                 Menu("Seconds",opt.Duration+"",["15","30","60","90"],v=>opt.Duration=int.Parse(v)),
                 Menu("Size · px",opt.Size+"",["32","42","54","68"],v=>opt.Size=int.Parse(v)),
                 Menu("Speed",opt.Difficulty,["Easy","Normal","Hard"],v=>opt.Difficulty=v)),
                 Row(Menu("Aim shape",opt.Sight,["Cross","Circle","Dot"],v=>opt.Sight=v),Menu("Color",opt.Color,["Cyan","Magenta","Lime"],v=>opt.Color=v),Menu("Background",opt.Background,["Midnight","Violet","Black"],v=>opt.Background=v)),
                 Row(Text("Sensitivity"),slider,sensitivity,Btn("Start",()=>{Save();Arena(false);},true),Btn("Fullscreen",()=>{Save();Arena(true);})),
-                Text("Click the targets. In Tracking, hold the button over the moving circle. Press Esc to cancel.",17,"#C5BDED")),double.NaN,"#362061"),
+                Text("Click the targets. In Tracking, hold the button over the moving circle. Press Esc to cancel.",17,"#FFCED0")),double.NaN,"#760716"),
                 Text("Training history",24,"#FFFFFF",true));
             if(opt.History.Count==0)Add(Text("Finish a session to see scores and accuracy trends."));
             else{
@@ -334,12 +356,12 @@ public partial class Shell
             }
         }
         void Arena(bool full){
-            var field=new Canvas{Background=Ink(opt.Background=="Black"?"#000000":opt.Background=="Violet"?"#2B123A":"#090F25"),ClipToBounds=true,Cursor=Cursors.None};
+            var field=new Canvas{Background=Ink(opt.Background=="Black"?"#000000":opt.Background=="Violet"?"#2B123A":"#0B0304"),ClipToBounds=true,Cursor=Cursors.None};
             var status=Text("Move your mouse to start   ·   Esc cancels",22);
-            var layout=new DockPanel{Background=Ink("#15182F")};DockPanel.SetDock(status,Dock.Top);layout.Children.Add(status);layout.Children.Add(field);
+            var layout=new DockPanel{Background=Ink("#240408")};DockPanel.SetDock(status,Dock.Top);layout.Children.Add(status);layout.Children.Add(field);
             var win=new Window{Owner=host,Title="Aven · "+mode,Width=970,Height=620,MinWidth=500,MinHeight=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,WindowStyle=full?WindowStyle.None:WindowStyle.SingleBorderWindow,WindowState=full?WindowState.Maximized:WindowState.Normal,Content=layout};
             double size=mode=="Precision"?opt.Size*.6:opt.Size;
-            var target=new Ellipse{Width=size,Height=size,Fill=Fade("#EE52D6","#7E3BFD"),Stroke=Brushes.White,StrokeThickness=2};
+            var target=new Ellipse{Width=size,Height=size,Fill=Fade("#FF665A","#D0000B"),Stroke=Brushes.White,StrokeThickness=2};
             var sight=Icon(opt.Sight=="Circle"?"M1,10A9,9 0 1 1 19,10A9,9 0 1 1 1,10Z":"M0,10H20M10,0V20",opt.Sight=="Dot"?5:23,opt.Color);
             field.Children.Add(target);field.Children.Add(sight);
             var watch=new Stopwatch();double appeared=0,next=0,sum=0,last=0;

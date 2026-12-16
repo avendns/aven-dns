@@ -9,9 +9,9 @@ $frames = foreach($n in 256,128,64,48,32,24,16){
   function New-AvenGradient($a,$c){
     [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(0,0,256,256),[Drawing.ColorTranslator]::FromHtml($a),[Drawing.ColorTranslator]::FromHtml($c),78.0)
   }
-  $blue=New-AvenGradient '#27BDFF' '#0522AB';$red=New-AvenGradient '#FF5858' '#A3012A';$purple=New-AvenGradient '#E5B1FF' '#6600CA'
+  $blue=New-AvenGradient '#159DFF' '#0027BD';$red=New-AvenGradient '#FF4038' '#C0000D';$purple=New-AvenGradient '#CC86FF' '#7300DE'
   $g.FillPath($blue,$p);$g.SetClip($p)
-  $g.FillPolygon($red,[Drawing.Point[]]@('149,0','256,0','256,256','107,256'))
+  $g.FillPolygon($red,[Drawing.Point[]]@('128,0','256,0','256,256','128,256'))
   $g.ResetClip()
   $a=[Drawing.Point[]]@('128,36','222,209','176,209','157,172','99,172','82,209','34,209')
   $letter=[Drawing.Drawing2D.GraphicsPath]::new()

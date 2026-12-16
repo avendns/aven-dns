@@ -11,9 +11,60 @@ public partial class Shell
 {
     private sealed partial class Hub
     {
+        Viewbox? reveal;
+        void EndReveal(){
+            if(reveal?.Parent is Grid parent)parent.Children.Remove(reveal);
+            reveal=null;
+        }
+        void Choose(bool gaming){
+            if(page!=-1)return;
+            var parent=Parent as Grid;
+            var old=stage.Children[0] as Canvas;
+            bool animate=Animate&&parent!=null&&old!=null;
+            if(animate)stage.Children.Remove(old!);
+            if(gaming)Page(0);else Return();
+            if(!animate)return;
+            var zoom=new ScaleTransform();
+            var view=new Viewbox{Child=old,IsHitTestVisible=false,Focusable=false,
+                RenderTransformOrigin=new System.Windows.Point(gaming?.75:.25,.48),RenderTransform=zoom};
+            System.Windows.Input.KeyboardNavigation.SetTabNavigation(view,System.Windows.Input.KeyboardNavigationMode.None);
+            reveal=view;parent!.Children.Add(view);
+            var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
+            var expansion=new DoubleAnimation(1,1.52,TimeSpan.FromMilliseconds(540)){EasingFunction=ease};
+            var fade=new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(390)){BeginTime=TimeSpan.FromMilliseconds(90),EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}};
+            fade.Completed+=(_,_)=>{if(ReferenceEquals(view,reveal))EndReveal();};
+            zoom.BeginAnimation(ScaleTransform.ScaleXProperty,expansion);
+            zoom.BeginAnimation(ScaleTransform.ScaleYProperty,expansion);
+            view.BeginAnimation(OpacityProperty,fade);
+        }
+        public async System.Threading.Tasks.Task VerifyMotion(string report){
+            opt.Motion=true;motionChoice=true;
+            Page(-1);host.UpdateLayout();Choose(true);
+            await System.Threading.Tasks.Task.Delay(210);
+            if(page!=0 || Animate && reveal==null)throw new InvalidOperationException("Gaming transition");
+            Page(-1);host.UpdateLayout();
+            if(reveal!=null)throw new InvalidOperationException("Interrupted animation still attached");
+            Choose(false);host.UpdateLayout();
+            await System.Threading.Tasks.Task.Delay(235);
+            if(reveal==null || reveal.Opacity<=0 || reveal.Opacity>=1)throw new InvalidOperationException("DNS reveal not animating");
+            await System.Threading.Tasks.Task.Delay(530);
+            if(page!=-2||reveal!=null||dns.Visibility!=Visibility.Visible)throw new InvalidOperationException("DNS reveal");
+            host.Capture(report+".dns.png");
+            opt.Motion=false;motionChoice=false;Page(-1);Choose(true);
+            if(reveal!=null||page!=0)throw new InvalidOperationException("Reduced motion");
+            Return();System.IO.File.AppendAllText(report,"PASS selector interruption, animated DNS reveal and reduced motion. System animation enabled: "+SystemParameters.ClientAreaAnimation+"\n");
+        }
         void SplitMenu(){
             var canvas=new Canvas{Width=1440,Height=870,ClipToBounds=true};
             stage.Children.Add(canvas);
+            canvas.Background=Brushes.Transparent;
+            canvas.MouseLeftButtonUp+=(_,e)=>{
+                if(page!=-1||e.Handled)return;
+                var point=e.GetPosition(canvas);
+                var edge=791-point.Y*140/870;
+                if(Math.Abs(point.X-edge)>55 && point.Y>108 && point.Y<750)
+                    Choose(point.X>edge);
+            };
             void At(UIElement el,double x,double y){Canvas.SetLeft(el,x);Canvas.SetTop(el,y);canvas.Children.Add(el);}
             void Label(string s,double x,double y,double size,string color){
                 var text=Text(s,size,color,true);text.Width=620;text.TextAlignment=TextAlignment.Center;At(text,x-310,y);
@@ -21,7 +72,10 @@ public partial class Shell
             void Enter(FrameworkElement el,double dx){
                 if(!Animate)return;
                 var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
-                var slide=new TranslateTransform();el.RenderTransform=slide;
+                var slide=new TranslateTransform();
+                var transforms=new TransformGroup();
+                if(el.RenderTransform is ScaleTransform scale)transforms.Children.Add(scale);
+                transforms.Children.Add(slide);el.RenderTransform=transforms;
                 slide.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(dx,0,TimeSpan.FromMilliseconds(440)){EasingFunction=ease});
                 el.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(280)));
             }
@@ -53,7 +107,9 @@ public partial class Shell
                 var mark=Icon(red?games[0]:net[1],146,"#FFFFFF");mark.StrokeThickness=8;mark.RenderTransformOrigin=new System.Windows.Point(.5,.5);mark.RenderTransform=new RotateTransform(red?-9:0);At(mark,cx-73,210);
                 Label(red?"Aven Gaming":"Aven DNS",cx,375,60,"#FFFFFF");
                 Label(red?"Discover games, launch and practice.":"Compare DNS and check your connection.",cx,467,22,red?"#FFD9D9":"#CDEAFF");
-                var action=Btn(red?"Enter Gaming   →":"Enter DNS   →",()=>{if(red)Page(0);else Return();},true,286);
+                var action=Btn(red?"Enter Gaming   →":"Enter DNS   →",()=>Choose(red),true,286);
+                action.Resources["ShineInk"]=Ink(red?"#FFB6A1":"#8AD8FF");
+                action.Resources["AccentInk"]=Ink(red?"#FFC0B1":"#BAE5FF");
                 action.Height=68;action.FontSize=22;action.FontWeight=FontWeights.SemiBold;
                 action.Background=Fade(red?"#F53251":"#128DFF",red?"#A40525":"#1544BC");
                 At(action,cx-143,544);Enter(action,red?80:-80);

@@ -33,6 +33,7 @@ internal class PlayOptions
     public bool Minimize {get;set;}=true;
     public bool Scan {get;set;}=true;
     public bool Motion {get;set;}=true;
+    public bool FollowWindowsMotion {get;set;}
     public bool Sound {get;set;}
     public double Sens {get;set;}=1;
     public int Size {get;set;}=54;
