@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace Nexus.Aurora;
 
-internal record PlayItem(string Name,string Store,string Id,string Genre="",string Players="",string Look="",string Pace="",decimal? Price=null,string Summary="")
+internal record PlayItem(string Name,string Store,string Id,string Genre="",string Players="",string Look="",string Pace="",decimal? Price=null,string Summary="",string? Executable=null)
 {
     public string Key => Store+":"+Id;
     public string Link => Store switch {
@@ -44,9 +44,10 @@ internal class PlayOptions
     public List<string> Manual {get;set;}=new();
     public Dictionary<string,string> Saved {get;set;}=new();
     public List<Round> History {get;set;}=new();
+    public List<PlayItem> Discoveries {get;set;}=new();
     public List<PlayItem> Recent {get;set;}=new();
 }
-internal static class PlayData
+internal static partial class PlayData
 {
     internal static readonly PlayItem[] Catalog={
         new("Stardew Valley","Steam","413150","Simulation","Solo Co-op","Pixel","Relaxed",null,"Build a farm and explore a small town."),
@@ -68,16 +69,17 @@ internal static class PlayData
         var m=Regex.Match(s,pattern,RegexOptions.IgnoreCase);
         return m.Success && double.TryParse(m.Groups[1].Value,System.Globalization.CultureInfo.InvariantCulture,out double n)? n/(m.Groups[2].Value.ToUpperInvariant()=="MB"?1024:1):null;
     }
-    public static async Task<Details> Fetch(PlayItem game){
-        using var doc=JsonDocument.Parse(await Client.GetByteArrayAsync("https://store.steampowered.com/api/appdetails?cc=us&l=english&appids="+game.Id));
+    public static async Task<Details> Fetch(PlayItem game,System.Threading.CancellationToken cancel=default){
+        using var doc=JsonDocument.Parse(await Download("https://store.steampowered.com/api/appdetails?cc=us&l=english&appids="+game.Id,cancel));
         var data=doc.RootElement.GetProperty(game.Id).GetProperty("data");
-        decimal? price=game.Price;
+        decimal? price=data.TryGetProperty("is_free",out var free)&&free.ValueKind==JsonValueKind.True?0:game.Price;
         if(data.TryGetProperty("price_overview",out var p)&&p.GetProperty("currency").GetString()=="USD") price=p.GetProperty("final").GetDecimal()/100;
-        var specs=System.Net.WebUtility.HtmlDecode(Regex.Replace(data.GetProperty("pc_requirements").GetProperty("minimum").GetString()??"","<[^>]+>"," ").Replace("\n"," "));
+        var raw=data.TryGetProperty("pc_requirements",out var pc)&&pc.ValueKind==JsonValueKind.Object&&pc.TryGetProperty("minimum",out var minimum)?minimum.GetString():"";
+        var specs=System.Net.WebUtility.HtmlDecode(Regex.Replace(raw??"","<[^>]+>"," ").Replace("\n"," "));
         specs=Regex.Replace(specs,@"\s+"," ").Trim();
         byte[]? art=null;
         if(data.TryGetProperty("header_image",out var img)&&Uri.TryCreate(img.GetString(),UriKind.Absolute,out var uri)&&uri.Scheme=="https"&& (uri.Host.EndsWith(".steamstatic.com",StringComparison.OrdinalIgnoreCase)||uri.Host.EndsWith(".akamaihd.net",StringComparison.OrdinalIgnoreCase)))
-            try{art=await Client.GetByteArrayAsync(uri);}catch(HttpRequestException){}catch(TaskCanceledException){}
+            try{art=await Download(uri.AbsoluteUri,cancel);}catch(HttpRequestException){}catch(TaskCanceledException){}
         return new(price,Gigabytes(specs,@"Memory:\s*([\d.]+)\s*(GB|MB)"),Gigabytes(specs,@"Storage:\s*([\d.]+)\s*(GB|MB)"),specs,art);
     }
     static string[] Files(string dir,string pattern){
@@ -103,7 +105,7 @@ internal static class PlayData
             try{
                 using var d=JsonDocument.Parse(File.ReadAllText(file));var e=d.RootElement;
                 if(e.TryGetProperty("bIsIncompleteInstall",out var inc)&&inc.ValueKind==JsonValueKind.True)continue;
-                if(e.TryGetProperty("DisplayName",out var n)&&e.TryGetProperty("AppName",out var id)&&e.TryGetProperty("LaunchExecutable",out var exe)&&!string.IsNullOrEmpty(exe.GetString())&&n.GetString() is string name && id.GetString() is string slug)list.Add(new(name,"Epic",slug));
+                if(e.TryGetProperty("DisplayName",out var n)&&e.TryGetProperty("AppName",out var id)&&e.TryGetProperty("LaunchExecutable",out var exe)&&!string.IsNullOrEmpty(exe.GetString())&&n.GetString() is string name && id.GetString() is string slug)list.Add(new(name,"Epic",slug,Executable:e.TryGetProperty("InstallLocation",out var dir)&&dir.GetString() is string folder?Path.Combine(folder,exe.GetString()!):null));
             }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException){}
         }
         return list.DistinctBy(x=>x.Key).OrderBy(x=>x.Name).ToList();

@@ -51,7 +51,7 @@ internal static class Entry
                 shell.Left = shell.Top = -20000;
                 shell.Loaded += async (_, _) =>
                 {
-                    try { await shell.VerifyPresentation(report); shell.TestHub(report); }
+                    try { await shell.VerifyPresentation(report); shell.TestHub(report); if(Environment.GetEnvironmentVariable("AVEN_TEST_STORE")=="1") await shell.VerifySteam(report); }
                     catch (Exception error) { File.WriteAllText(report, error.ToString()); Environment.ExitCode = 1; }
                     finally { shell.Close(); }
                 };
