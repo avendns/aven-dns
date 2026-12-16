@@ -26,8 +26,8 @@ internal static class Entry
         {
             try { if (!exclusive.WaitOne(0))
                 {
-                    MessageBox.Show("Close the existing Aven DNS instance from its system tray menu before opening this candidate.",
-                        "Aven DNS", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("Close the existing Aven instance from its system tray menu before opening this candidate.",
+                        "Aven", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 } }
             catch (AbandonedMutexException) { }
@@ -77,7 +77,7 @@ public partial class Shell : Window
         InitializeComponent();
         if (connected)
         {
-            Title = "Aven DNS Aurora";
+            Title = "Aven Aurora";
             PreviewLabel.Text = "Aurora · Monitoring paused";
         }
 
@@ -373,7 +373,7 @@ public partial class Shell : Window
     private void ExportDiagnosticsClick(object sender, RoutedEventArgs e)
     {
         if (session.Report is null) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "Aven DNS Diagnostics.txt", Filter = "Text report (*.txt)|*.txt" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "Aven Diagnostics.txt", Filter = "Text report (*.txt)|*.txt" };
         if (dialog.ShowDialog(this) != true) return;
         try { File.WriteAllText(dialog.FileName, DiagnosticResult.Text); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { ShowNotice(error.Message); }

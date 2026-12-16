@@ -468,7 +468,7 @@ internal sealed partial class Dashboard
         {
             if (session.Report is { } report)
             {
-                var dialog = new SaveFileDialog { FileName = "Aven DNS Diagnostics.txt", Filter = "Text report (*.txt)|*.txt" };
+                var dialog = new SaveFileDialog { FileName = "Aven Diagnostics.txt", Filter = "Text report (*.txt)|*.txt" };
                 if (dialog.ShowDialog(this) == true) File.WriteAllText(dialog.FileName, ReportText(report));
             }
             return Task.CompletedTask;

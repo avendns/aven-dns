@@ -29,7 +29,7 @@ internal sealed partial class Dashboard : Window
     private readonly TextBlock status;
     private readonly ProgressBar progress = new() { IsIndeterminate = true, Height = 3 };
     private readonly Button cancel;
-    private readonly Forms.NotifyIcon tray = new() { Icon = System.Drawing.SystemIcons.Information, Text = "Aven DNS" };
+    private readonly Forms.NotifyIcon tray = new() { Icon = System.Drawing.SystemIcons.Information, Text = "Aven" };
     private readonly Forms.ToolStripMenuItem trayConnection = new() { Enabled = false };
     private readonly Forms.ToolStripMenuItem trayGaming = new("Gaming mode");
     private readonly Forms.ToolStripMenuItem trayPause = new("Pause monitoring");
@@ -51,7 +51,7 @@ internal sealed partial class Dashboard : Window
             session.Log("App preferences could not be read. Default preferences loaded.");
         }
         session.AutoDetect = options.AutoDetect;
-        Title = "Aven DNS";
+        Title = "Aven";
         Icon = Brand("BrandMark.png");
         using var brandIcon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         if (brandIcon is not null) tray.Icon = (System.Drawing.Icon)brandIcon.Clone();
@@ -77,7 +77,7 @@ internal sealed partial class Dashboard : Window
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
         brand.Children.Add(new Image { Source = Brand("BrandMark.png"), Width = 35, Height = 35, Margin = new Thickness(0, 0, 8, 0) });
         var wordmark = new StackPanel();
-        wordmark.Children.Add(Label("Aven DNS", 22, "Text", 0));
+        wordmark.Children.Add(Label("Aven", 22, "Text", 0));
         wordmark.Children.Add(Label("Network & DNS", 11, "Muted", 0));
         brand.Children.Add(wordmark);
         navigation.Children.Add(brand);

@@ -2,8 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Aven.Dns</AssemblyName><StartupObject>Nexus.Aurora.Entry</StartupObject>
-    <Product>Aven DNS</Product>
-    <Version>2.7.1</Version>
+    <Product>Aven</Product>
+    <Version>2.7.3</Version>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>

@@ -1,21 +1,21 @@
 #ifndef Payload
   #error Specify /DPayload=<published app directory>.
 #endif
-#define AppVersion "2.7.1"
+#define AppVersion "2.7.3"
 
 [Setup]
 AppId=NexusDNS.Nexus
-AppName=Aven DNS
+AppName=Aven
 AppVersion={#AppVersion}
-AppPublisher=Aven DNS
+AppPublisher=Aven
 DefaultDirName={localappdata}\Programs\Nexus DNS
-DefaultGroupName=Aven DNS
+DefaultGroupName=Aven
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19045
-OutputBaseFilename=Aven-DNS-Setup-x64
+OutputBaseFilename=Aven-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 SetupIconFile=Aven.ico
@@ -28,13 +28,13 @@ DisableWelcomePage=no
 CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion={#AppVersion}
-VersionInfoDescription=Aven DNS for Windows
+VersionInfoDescription=Aven for Windows
 
 [Messages]
-WelcomeLabel1=Set up Aven DNS
-WelcomeLabel2=Test and compare complete IPv4 DNS pairs, then apply a verified pair from the Dashboard.%n%nSetup installs Aven DNS and its local runtime. Open the app when you're ready to configure DNS.
-FinishedHeadingLabel=Aven DNS is ready
-FinishedLabel=Aven DNS and its local runtime are installed.%n%nOpen the Dashboard and select Optimize IPv4 to test a pair.
+WelcomeLabel1=Set up Aven
+WelcomeLabel2=Test and compare complete IPv4 DNS pairs, then apply a verified pair from the Dashboard.%n%nSetup installs Aven and its local runtime. Open the app when you're ready to configure DNS.
+FinishedHeadingLabel=Aven is ready
+FinishedLabel=Aven and its local runtime are installed.%n%nOpen the Dashboard and select Optimize IPv4 to test a pair.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
@@ -43,16 +43,18 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
+Type: files; Name: "{autoprograms}\Aven DNS.lnk"
+Type: files; Name: "{autodesktop}\Aven DNS.lnk"; Tasks: desktopicon
 Type: files; Name: "{app}\Nexus.Dns.exe"
 Type: files; Name: "{autodesktop}\Nexus DNS.lnk"
 Type: files; Name: "{autoprograms}\Nexus DNS.lnk"
 
 [Icons]
-Name: "{autoprograms}\Aven DNS"; Filename: "{app}\Aven.Dns.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\Aven DNS"; Filename: "{app}\Aven.Dns.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Aven"; Filename: "{app}\Aven.Dns.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\Aven"; Filename: "{app}\Aven.Dns.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Aven.Dns.exe"; Description: "Open Aven DNS"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\Aven.Dns.exe"; Description: "Open Aven"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 var
@@ -106,6 +108,6 @@ begin
   begin
     FindClose(Journal);
     if not UninstallSilent then
-      Result := MsgBox('A DNS recovery journal is present. Use Restore Original Settings in Aven DNS before removing the app. Continue with uninstall anyway?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+      Result := MsgBox('A DNS recovery journal is present. Use Restore Original Settings in Aven before removing the app. Continue with uninstall anyway?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end;
 end;

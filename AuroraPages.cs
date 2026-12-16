@@ -94,7 +94,7 @@ public partial class Shell
         trayIcon = new System.Windows.Forms.NotifyIcon
         {
             Icon = trayArtwork ?? System.Drawing.SystemIcons.Application,
-            Text = "Aven DNS",
+            Text = "Aven",
             Visible = appOptions.Tray
         };
         var menu = new System.Windows.Forms.ContextMenuStrip();
@@ -104,7 +104,7 @@ public partial class Shell
             WindowState = WindowState.Normal;
             Activate();
         }
-        menu.Items.Add("Open Aven DNS", null, (_, _) => Open());
+        menu.Items.Add("Open Aven", null, (_, _) => Open());
         menu.Items.Add("Pause or resume monitoring", null, (_, _) => ToggleMonitoring(this, new RoutedEventArgs()));
         menu.Items.Add("Toggle Gaming Mode", null, (_, _) => ToggleGamingMode(this, new RoutedEventArgs()));
         menu.Items.Add("Exit", null, (_, _) => Close());

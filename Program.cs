@@ -159,7 +159,7 @@ internal static class Program
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, "Aven DNS · Configuration", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(error.Message, "Aven · Configuration", MessageBoxButton.OK, MessageBoxImage.Warning);
             return 1;
         }
     }

@@ -40,10 +40,10 @@ jobs:
           $out = (Resolve-Path out).Path
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DPayload=$out\app" "/O$out" NexusSetup.iss
           if ($LASTEXITCODE) { exit 1 }
-          Get-FileHash out/Aven-DNS-Setup-x64.exe
+          Get-FileHash out/Aven-Setup-x64.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unsigned-windows-x64
-          path: out/Aven-DNS-Setup-x64.exe
+          path: out/Aven-Setup-x64.exe
           if-no-files-found: error
           retention-days: 7
