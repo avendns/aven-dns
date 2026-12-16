@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace Nexus.Aurora;
 
-internal record PlayItem(string Name,string Store,string Id,string Genre="",string Players="",string Look="",string Pace="",decimal? Price=null,string Summary="",string? Executable=null,string? Thumbnail=null)
+internal record PlayItem(string Name,string Store,string Id,string Genre="",string Players="",string Look="",string Pace="",decimal? Price=null,string Summary="",string? Executable=null,string? Thumbnail=null,int? ServerSize=null,int? Playing=null,string? Maturity=null)
 {
     public string Key => Store+":"+Id;
     public string Link => Store switch {

@@ -238,7 +238,7 @@ public partial class Shell
             var info=details.GetValueOrDefault(g.Key);
             var cost=info?.Price??g.Price;
             var caption=g.Store+(installed?"":"   /   "+(g.Genre=="All genres"?"Windows":g.Genre)+"   /   "+(cost==0?"Free to start":cost==null?"Check price":"US $"+cost.Value.ToString("0.00")));
-            if(g.Store=="Roblox")caption="Roblox experience";
+            if(g.Store=="Roblox")caption=g.Genre==""?"Roblox experience":g.Genre;
             var desc=Col(Text(g.Name,22,"#FFFFFF",true),Text(caption,17,"#FFCBC9"));desc.Width=installed?240:258;
             var row=Row(desc,Btn(installed?"Play":g.Store=="Roblox"?"Open Roblox":"Store page",()=>{if(installed)Launch(g);else Open(g.Link);},true));
             if(!opt.Saved.ContainsKey(g.Key))row.Children.Add(Btn("Save",()=>{if(!installed&&!opt.Discoveries.Any(x=>x.Key==g.Key))opt.Discoveries.Add(g);opt.Saved[g.Key]="Want to play";Page(page);Save();}));
@@ -249,6 +249,8 @@ public partial class Shell
             if(g.Store=="Local")row.Children.Add(Btn("Unlist",()=>{opt.Manual.Remove(g.Id);opt.Recent.RemoveAll(x=>x.Key==g.Key);opt.Saved.Remove(g.Key);opt.Discoveries.RemoveAll(x=>x.Key==g.Key);Page(page);Save();}));
             var content=Col(row);if(installed) return InstalledRow(g,content);
             if(!installed){
+                if(g.Store=="Roblox"&&page==1&&(g.Playing.HasValue||g.ServerSize.HasValue))
+                    content.Children.Add(Text(string.Join("   ·   ",new[]{g.Playing.HasValue?$"{g.Playing:N0} playing":null,g.ServerSize.HasValue?$"Up to {g.ServerSize} per server":null}.Where(x=>x!=null)),17,"#FFB4A0"));
                 if(g.Summary!="")content.Children.Add(Text(g.Summary+(g.Players==""?"":"   ·   "+g.Players),17,"#FFDAD9"));
                 Image? cover=null;
                 if(info?.Image is byte[] data){

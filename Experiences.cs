@@ -25,7 +25,7 @@ internal static partial class PlayData
                    !r.TryGetProperty("name",out var name)||string.IsNullOrWhiteSpace(name.GetString())||
                    !r.TryGetProperty("contentMaturity",out var rating)||rating.GetString() is not ("minimal" or "mild")||
                    r.TryGetProperty("isSponsored",out var ad)&&ad.ValueKind==JsonValueKind.True||!seen.Add(place))continue;
-                games.Add((uid,new PlayItem(name.GetString()!,"Roblox",place.ToString(System.Globalization.CultureInfo.InvariantCulture),Summary:"Content maturity · "+rating.GetString())));
+                games.Add((uid,new PlayItem(name.GetString()!,"Roblox",place.ToString(System.Globalization.CultureInfo.InvariantCulture),Summary:"Content maturity · "+rating.GetString(),Maturity:rating.GetString(),Playing:r.TryGetProperty("playerCount",out var count)&&count.TryGetInt32(out int users)?users:null)));
             }
         }
         return games;
@@ -46,7 +46,23 @@ internal static partial class PlayData
                 }
             }catch(Exception e)when(e is IOException or System.Net.Http.HttpRequestException or KeyNotFoundException or JsonException or InvalidOperationException or TaskCanceledException){cancel.ThrowIfCancellationRequested();}
         }
-        return entries.Select(x=>x.Item with{Thumbnail=icons.GetValueOrDefault(x.Universe)}).ToList();
+        var metadata=new Dictionary<long,(string Genre,int? Max,int? Playing)>();
+        if(entries.Length>0){
+            try{
+                var ids=string.Join(",",entries.Select(x=>x.Universe));
+                using var games=JsonDocument.Parse(await Download("https://games.roblox.com/v1/games?universeIds="+ids,cancel));
+                foreach(var game in games.RootElement.GetProperty("data").EnumerateArray()){
+                    string category=game.TryGetProperty("genre_l1",out var categoryValue)?categoryValue.GetString()??"":"";
+                    int? capacity=game.TryGetProperty("maxPlayers",out var cap)&&cap.TryGetInt32(out int maximum)?maximum:null;
+                    int? playing=game.TryGetProperty("playing",out var play)&&play.TryGetInt32(out int active)?active:null;
+                    metadata[game.GetProperty("id").GetInt64()]=(category,capacity,playing);
+                }
+            }catch(Exception e)when(e is IOException or System.Net.Http.HttpRequestException or KeyNotFoundException or JsonException or InvalidOperationException or TaskCanceledException){cancel.ThrowIfCancellationRequested();}
+        }
+        return entries.Select(x=>{
+            var meta=metadata.GetValueOrDefault(x.Universe);
+            return x.Item with{Thumbnail=icons.GetValueOrDefault(x.Universe),Genre=meta.Genre??"",ServerSize=meta.Max,Playing=meta.Playing??x.Item.Playing};
+        }).ToList();
     }
 }
 
@@ -54,7 +70,17 @@ public partial class Shell
 {
     private sealed partial class Hub
     {
-        bool experiences;
+        bool experiences,byGenre=true;
+        string experienceGenre="All genres",capacity="Any size",ordering="Best match",maturity="Minimal + mild";
+        static readonly string[] categories=["All genres","Obby & Platformer","Simulation","Survival","Racing","Adventure","Action","Roleplay & Avatar Sim","Sports","Puzzle","Strategy","Party & Casual","RPG","Shooter"];
+        string ExperienceTerm()=>!byGenre?experienceQuery.Trim():experienceGenre switch{
+            "All genres"=>"popular","Obby & Platformer"=>"obby","Roleplay & Avatar Sim"=>"roleplay","Party & Casual"=>"party",_=>experienceGenre
+        };
+        bool FitsExperience(PlayItem g)=>g.Store=="Roblox"&&
+            (experienceGenre=="All genres"||experienceGenre.Equals(g.Genre,StringComparison.OrdinalIgnoreCase))&&
+            (maturity!="Minimal only"||g.Maturity=="minimal")&&
+            (capacity switch{"1–6 players"=>g.ServerSize is >=1 and <=6,"7–16 players"=>g.ServerSize is >=7 and <=16,"17+ players"=>g.ServerSize>=17,_=>true});
+        void BrowseBy(bool genres){if(genres!=byGenre){byGenre=genres;Page(1);}}
         string experienceQuery="",lastQuery="";
         List<PlayItem> experienceResults=new();
         DateTime nextLookup;
@@ -69,15 +95,20 @@ public partial class Shell
             input.MaxLength=80;
             void Render(string message=""){
                 rows.Children.Clear();
-                string term=experienceQuery.Trim();
+                string term=ExperienceTerm();
                 bool cached=lastQuery!=""&&lastQuery.Equals(term,StringComparison.OrdinalIgnoreCase);
-                var items=cached?experienceResults:PlayData.Catalog.Where(x=>x.Store=="Roblox"&&x.Name.Contains(term,StringComparison.OrdinalIgnoreCase)).ToList();
-                label.Text=message!=""?message:cached?$"Roblox results   /   {items.Count} experiences":term==""?"Featured experiences":"Local matches   /   Press Enter to search Roblox";
+                var items=cached?experienceResults:PlayData.Catalog.Where(x=>x.Store=="Roblox"&&(byGenre||x.Name.Contains(term,StringComparison.OrdinalIgnoreCase))).ToList();
+                if(byGenre){
+                    items=items.Where(FitsExperience).ToList();
+                    if(ordering=="Most playing")items=items.OrderByDescending(g=>g.Playing).ToList();
+                    if(ordering=="A to Z")items=items.OrderBy(g=>g.Name).ToList();
+                }
+                label.Text=message!=""?message:cached?$"Roblox results   /   {items.Count} experiences":byGenre?"Local picks   /   Select Find games to browse Roblox":term==""?"Featured experiences":"Local matches   /   Press Enter to search Roblox";
                 foreach(var game in items)rows.Children.Add(GameRow(game,false));
-                if(items.Count==0)rows.Children.Add(Text(cached?"No matching minimal or mild experiences. Try a different name.":"No local matches. Try searching Roblox."));
+                if(items.Count==0)rows.Children.Add(Text(byGenre?(cached?"No verified matches. Try a broader genre or server size.":"Select Find games to search Roblox for this genre."):cached?"No matching minimal or mild experiences. Try a different name.":"No local matches. Try searching Roblox."));
             }
             async Task Search(){
-                string term=experienceQuery.Trim();
+                string term=ExperienceTerm();
                 if(term==""||(!live&&!checkingStore)){Render();return;}
                 if(lookup!=null)return;
                 if(lastQuery.Equals(term,StringComparison.OrdinalIgnoreCase)){Render();return;}
@@ -109,7 +140,18 @@ public partial class Shell
             }
             input.TextChanged+=(_,_)=>{lookup?.Cancel();lookup=null;Render();};
             input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;_=Search();}};
-            Add(Card(Col(Text("Roblox experiences",28,"#FFFFFF",true),
+            Add(Row(Btn("Game Finder",()=>BrowseBy(true),byGenre,195),Btn("Search by name",()=>BrowseBy(false),!byGenre,206)));
+            if(byGenre){
+                StackPanel Choice(string name,string selected,string[] values,Action<string> set,int width){
+                    return Col(Text(name,16,"#FFBCB4"),Pick(selected,values,v=>{set(v);Render();},width));
+                }
+                Add(Card(Col(Row(
+                    Choice("Genre",experienceGenre,categories,v=>{lookup?.Cancel();lookup=null;experienceGenre=v;},259),
+                    Choice("Server capacity",capacity,["Any size","1–6 players","7–16 players","17+ players"],v=>capacity=v,195),
+                    Choice("Content",maturity,["Minimal + mild","Minimal only"],v=>maturity=v,211),
+                    Choice("Sort by",ordering,["Best match","Most playing","A to Z"],v=>ordering=v,196)),
+                    Row(Btn("Find games",()=>loadTask=Search(),true,182),Btn("Reset",()=>{experienceGenre="All genres";capacity="Any size";ordering="Best match";maturity="Minimal + mild";Page(1);}),Text("Choose a genre to search Roblox. Server size is the maximum per session.",16,"#FFD7D2")))),label,rows);
+            }else Add(Card(Col(Text("Roblox experiences",28,"#FFFFFF",true),
                 Text("Search by name, then open the experience on Roblox. Your Roblox account settings apply.",17,"#FFD7D2"),
                 Row(input,Btn("Search Roblox",()=>loadTask=Search(),true),Btn("Clear",()=>input.Clear())),
                 Text("Search sends the title to Roblox. Results include minimal and mild experiences only.",16,"#FFD9D8"))),label,rows);
@@ -117,12 +159,12 @@ public partial class Shell
         }
         internal async Task VerifyLiveExperiences(string report){
             checkingStore=true;SwitchFinder(true);host.UpdateLayout();
-            var box=VisualDescendants(body).OfType<TextBox>().First();
-            box.Text="obby";
-            var button=VisualDescendants(body).OfType<Button>().First(b=>b.Content as string=="Search Roblox");
+            var genreBox=VisualDescendants(body).OfType<ComboBox>().First(b=>b.Items.Contains("Obby & Platformer"));
+            genreBox.SelectedItem="Obby & Platformer";
+            var button=VisualDescendants(body).OfType<Button>().First(b=>b.Content as string=="Find games");
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await loadTask;host.Capture(report+".liveRoblox.png");
-            File.AppendAllText(report,"Roblox live: "+experienceResults.Count+" results, "+experienceResults.Count(g=>details.ContainsKey(g.Key))+" images. "+VisualDescendants(body).OfType<TextBlock>().FirstOrDefault(t=>t.Text.StartsWith("Roblox search"))?.Text+"\n");
+            File.AppendAllText(report,$"Genre matches {experienceResults.Count(FitsExperience)}, capacity available {experienceResults.Count(g=>g.ServerSize.HasValue)}. Roblox live: "+experienceResults.Count+" results, "+experienceResults.Count(g=>details.ContainsKey(g.Key))+" images. "+VisualDescendants(body).OfType<TextBlock>().FirstOrDefault(t=>t.Text.StartsWith("Roblox search"))?.Text+"\n");
             checkingStore=false;SwitchFinder(false);Return();
         }
         internal void VerifyExperiences(string report){
@@ -133,10 +175,17 @@ public partial class Shell
             var controls=VisualDescendants(body).OfType<TextBlock>().Select(t=>t.Text).ToList();
             if(!controls.Contains("Natural Disaster Survival")||controls.Contains("Budget · USD")||controls.Contains("Store page"))throw new InvalidDataException("Roblox view");
             host.Capture(report+".experiences.png");
-            SwitchFinder(false);host.UpdateLayout();
+            if(VisualDescendants(body).OfType<TextBox>().Any())throw new InvalidDataException("Unexpected text input");
+            experienceGenre="Obby & Platformer";capacity="7–16 players";maturity="Minimal only";
+            var sample=parsed[0].Item with{Genre=experienceGenre,ServerSize=16};
+            if(!FitsExperience(sample)||FitsExperience(sample with{ServerSize=17})||FitsExperience(sample with{Genre="Racing"})||FitsExperience(sample with{Maturity="mild"}))throw new InvalidDataException("Genre filters");
+            experienceGenre="All genres";capacity="Any size";maturity="Minimal + mild";
+            BrowseBy(false);host.UpdateLayout();
+            if(!VisualDescendants(body).OfType<TextBox>().Any())throw new InvalidDataException("Missing name input");
+            BrowseBy(true);SwitchFinder(false);host.UpdateLayout();
             if(search!="Portal"||budget!="5"||price!="Paid"||PlayData.Catalog.Any(x=>x.Store=="Roblox"&&Match(x)))throw new InvalidDataException("Store filters");
             search=budget="";price="Any price";
-            File.AppendAllText(report,"PASS isolated Roblox picker, experience links, filtering and PC state restoration\n");
+            File.AppendAllText(report,"PASS Roblox genre, capacity, maturity, name search, experience links, filtering and PC state restoration\n");
         }
     }
 }
