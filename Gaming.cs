@@ -117,7 +117,7 @@ public partial class Shell
             catch(Exception ex) when(ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException){opt=new();blocked=true;}
             motionChoice=opt.FollowWindowsMotion?null:opt.Motion;
             timer.Tick+=(_,_)=>{if(host.WindowState!=WindowState.Minimized)refresh?.Invoke();};
-            shell.Closed+=(_,_)=>{stop?.Invoke();timer.Stop();};
+            shell.Closed+=(_,_)=>{launcherWait?.Cancel();launcherWait?.Dispose();stop?.Invoke();timer.Stop();};
         }
         void BackgroundSetup(){
             stage.Background=Fade("#070506","#390206");ClipToBounds=true;
@@ -221,10 +221,16 @@ public partial class Shell
                 return true;
             }catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException){note.Text="Launch failed. Check that the game or store client is installed.";return false;}
         }
+        System.Threading.CancellationTokenSource? launcherWait;
         void Launch(PlayItem item){
             try{
                 if(!Open(item.Launch,item.Store=="Local"))return;
                 opt.Recent.RemoveAll(x=>x.Key==item.Key);opt.Recent.Insert(0,item);opt.Recent=opt.Recent.Take(8).ToList();Save();
+                launcherWait?.Cancel();launcherWait?.Dispose();launcherWait=null;
+                if(opt.MinimizeStore && item.Store is "Steam" or "Epic"){
+                    launcherWait=new();
+                    _=LauncherWindows.AfterLaunch(item,launcherWait.Token);
+                }
                 if(opt.Minimize)host.WindowState=WindowState.Minimized;
             }catch(InvalidOperationException ex){note.Text=ex.Message;}
         }
@@ -322,7 +328,8 @@ public partial class Shell
         void Settings(){
             Button Toggle(string label,bool value,Action<bool> apply)=>Btn(label+"   ·   "+(value?"On":"Off"),()=>{apply(!value);Page(7);Save();},value,450);
             Add(Card(Col(Text("Startup",26),Pick(opt.Start,["Ask each time","Aven DNS","Aven Gaming"],s=>{opt.Start=s;Save();},300),
-                Row(Toggle("Scan installed games",opt.Scan,x=>opt.Scan=x),Toggle("Minimize after launch",opt.Minimize,x=>opt.Minimize=x)),
+                Row(Toggle("Scan installed games",opt.Scan,x=>opt.Scan=x),Toggle("Minimize Aven after launch",opt.Minimize,x=>opt.Minimize=x)),
+                Toggle("Minimize Steam or Epic",opt.MinimizeStore,x=>{opt.MinimizeStore=x;if(!x)launcherWait?.Cancel();}),
                 Row(Pick(opt.FollowWindowsMotion?"Motion · Windows":opt.Motion?"Motion · On":"Motion · Off",["Motion · On","Motion · Off","Motion · Windows"],x=>{opt.FollowWindowsMotion=x=="Motion · Windows";opt.Motion=x=="Motion · On";motionChoice=opt.FollowWindowsMotion?null:opt.Motion;Save();},448),Toggle("Trainer sounds",opt.Sound,x=>opt.Sound=x)))),
                 Card(Col(Text("Game detection",25),Text("Uses the same preference as Aven DNS. Supported games automatically enter Gaming Mode until they exit."),
                 Btn("Automatic detection   ·   "+(host.session.AutoDetect?"On":"Off"),()=>{
@@ -340,15 +347,15 @@ public partial class Shell
             var slider=new Slider{Minimum=.5,Maximum=2,Value=opt.Sens,Width=230,Margin=new Thickness(10)};
             slider.ValueChanged+=(_,_)=>{opt.Sens=slider.Value;sensitivity.Text=opt.Sens.ToString("F2")+"×";};
             StackPanel Menu(string title,string current,string[] list,Action<string> action)=>Col(Text(title,17,"#FFBCB4"),Pick(current,list,s=>{action(s);Save();}));
-            var preview=new OrbRoom(opt.Size,opt.Background){Width=355,Height=178};preview.Place(.59,.43,7);
-            Add(Card(Row(preview,Col(Text("   3D   /   Orbit room",29,"#FFFFFF",true),Text("    Practice across changing distances.",19,"#FFCED0"),Text("    Nearer spheres look larger. Farther ones need more precision.",17,"#FFCED0"))),double.NaN,"#4A040A"),
+            var preview=new OrbRoom(opt.Size,opt.Background){Width=355,Height=178};preview.Place(.4,.43,7);preview.ShowHands();
+            Add(Card(Row(preview,Col(Text("   3D   /   First person",29,"#FFFFFF",true),Text("    Stand in one spot. Look around with the mouse.",19,"#FFCED0"),Text("    Nearer spheres look larger. Farther ones need more precision.",17,"#FFCED0"))),double.NaN,"#4A040A"),
                 Card(Col(Row(Menu("Exercise",mode,["Grid Reflex","Tracking","Precision","Reaction","Speed Challenge"],v=>mode=v),
                 Menu("Seconds",opt.Duration+"",["15","30","60","90"],v=>opt.Duration=int.Parse(v)),
                 Menu("Orb size",opt.Size+"",["32","42","54","68"],v=>{opt.Size=int.Parse(v);Page(3);}),
                 Menu("Speed",opt.Difficulty,["Easy","Normal","Hard"],v=>opt.Difficulty=v)),
                 Row(Menu("Aim shape",opt.Sight,["Cross","Circle","Dot"],v=>opt.Sight=v),Menu("Color",opt.Color,["Cyan","Magenta","Lime"],v=>opt.Color=v),Menu("Background",opt.Background,["Midnight","Violet","Black"],v=>{opt.Background=v;Page(3);})),
                 Row(Text("Sensitivity"),slider,sensitivity,Btn("Start 3D",()=>{Save();Arena(false);},true),Btn("Fullscreen",()=>{Save();Arena(true);})),
-                Text("Click the spheres at different depths. For Tracking, hold the button over the moving sphere. Press Esc to cancel.",17,"#FFCED0")),double.NaN,"#760716"),
+                Text("Click to start. Move the mouse to look around. Click spheres, or hold for Tracking. Esc exits.",17,"#FFCED0")),double.NaN,"#760716"),
                 Text("Training history",24,"#FFFFFF",true));
             if(opt.History.Count==0)Add(Text("Finish a session to see scores and accuracy trends."));
             else{
@@ -361,15 +368,15 @@ public partial class Shell
             }
         }
         void Arena(bool full){
-            var field=new Canvas{Background=Ink(opt.Background=="Black"?"#000000":opt.Background=="Violet"?"#2B123A":"#0B0304"),ClipToBounds=true,Cursor=Cursors.None};
-            var status=Text("Move your mouse to start   ·   Esc cancels",22);
+            var field=new Canvas{Background=Ink(opt.Background=="Black"?"#000000":opt.Background=="Violet"?"#2B123A":"#0B0304"),ClipToBounds=true,Cursor=Cursors.Arrow};
+            var status=Text("   Click to start   /   Mouse to look   /   Esc to exit",22);
             var layout=new DockPanel{Background=Ink("#240408")};DockPanel.SetDock(status,Dock.Top);layout.Children.Add(status);layout.Children.Add(field);
-            var win=new Window{Owner=host,Title="Aven · "+mode,Width=970,Height=620,MinWidth=500,MinHeight=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,WindowStyle=full?WindowStyle.None:WindowStyle.SingleBorderWindow,WindowState=full?WindowState.Maximized:WindowState.Normal,Content=layout};
+            var win=new Window{Owner=host,Title="Aven · First person · "+mode,Width=970,Height=620,MinWidth=500,MinHeight=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,WindowStyle=full?WindowStyle.None:WindowStyle.SingleBorderWindow,WindowState=full?WindowState.Maximized:WindowState.Normal,Content=layout};
             double size=mode=="Precision"?opt.Size*.6:opt.Size;
             var room=new OrbRoom(size,opt.Background){Visible=false};
             field.SizeChanged+=(_,_)=>{room.Width=field.ActualWidth;room.Height=field.ActualHeight;};
-            var sight=Icon(opt.Sight=="Circle"?"M1,10A9,9 0 1 1 19,10A9,9 0 1 1 1,10Z":"M0,10H20M10,0V20",opt.Sight=="Dot"?5:23,opt.Color);
-            field.Children.Add(room);field.Children.Add(sight);
+            var sight=Icon(opt.Sight=="Circle"?"M1,10A9,9 0 1 1 19,10A9,9 0 1 1 1,10Z":"M0,10H20M10,0V20",opt.Sight=="Dot"?5:23,opt.Color);sight.Margin=new Thickness(0);
+            room.ShowHands();sight.IsHitTestVisible=false;field.Children.Add(room);field.Children.Add(sight);
             var watch=new Stopwatch();double appeared=0,next=0,sum=0,last=0;
             int hits=0,shots=0;XY aim=new();bool moving=mode=="Tracking";
             var pulse=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(moving?16:32)};
@@ -381,18 +388,52 @@ public partial class Shell
             }
             void Spawn(){Place();appeared=watch.Elapsed.TotalMilliseconds;room.Visible=mode!="Reaction";next=appeared+Random.Shared.Next(500,1800);}
             bool Hit()=>room.Intersects(aim);
-            double Map(double value,double length){
-                double k=Math.Clamp(opt.Sens,.5,2);
-                double x=Math.Clamp(2*value/Math.Max(1,length)-1,-1,1);
-                return length*.5*(1+x*k/(1+(k-1)*Math.Abs(x)));
+            void Center(){
+                aim=new XY(field.ActualWidth*.5,field.ActualHeight*.5);
+                Canvas.SetLeft(sight,aim.X-sight.Width/2);
+                Canvas.SetTop(sight,aim.Y-sight.Height/2);
             }
-            void Aim(XY p){
-                aim=new XY(Map(p.X,field.ActualWidth),Map(p.Y,field.ActualHeight));
-                Canvas.SetLeft(sight,aim.X-sight.Width/2);Canvas.SetTop(sight,aim.Y-sight.Height/2);
+            field.SizeChanged+=(_,_)=>Center();
+            bool engaged=false,waitingRelease=false;
+            System.Drawing.Point origin=default;
+            void Recenter(){
+                if(!engaged||!win.IsActive||!field.IsMouseCaptured)return;
+                var screen=field.PointToScreen(aim);
+                origin=new System.Drawing.Point((int)Math.Round(screen.X),(int)Math.Round(screen.Y));
+                System.Windows.Forms.Cursor.Position=origin;
             }
-            field.MouseMove+=(_,e)=>{if(!watch.IsRunning){watch.Start();Spawn();pulse.Start();}Aim(e.GetPosition(field));};
+            void Pause(){
+                if(!engaged)return;
+                engaged=false;watch.Stop();pulse.Stop();
+                if(field.IsMouseCaptured)field.ReleaseMouseCapture();
+                field.Cursor=Cursors.Arrow;
+                status.Text="   Paused   /   Click to resume   /   Esc to exit";
+            }
+            win.Deactivated+=(_,_)=>Pause();
+            field.LostMouseCapture+=(_,_)=>Pause();
+            win.LocationChanged+=(_,_)=>Pause();
+            field.SizeChanged+=(_,_)=>{if(engaged)Recenter();};
+            field.MouseMove+=(_,_)=>{
+                if(!engaged||!field.IsMouseCaptured||!win.IsActive)return;
+                var p=System.Windows.Forms.Cursor.Position;
+                int dx=p.X-origin.X,dy=p.Y-origin.Y;
+                if(dx==0&&dy==0)return;
+                double rate=.09*Math.Clamp(opt.Sens,.5,2);
+                room.Look(dx*rate,-dy*rate);
+                Recenter();
+            };
+            field.MouseLeftButtonUp+=(_,_)=>waitingRelease=false;
             field.MouseLeftButtonDown+=(_,e)=>{
-                Aim(e.GetPosition(field));
+                e.Handled=true;
+                if(!engaged){
+                    if(!win.IsActive||!field.CaptureMouse())return;
+                    engaged=true;waitingRelease=true;field.Cursor=Cursors.None;
+                    Center();Recenter();
+                    if(watch.ElapsedTicks==0)Spawn();
+                    watch.Start();pulse.Start();return;
+                }
+                if(Animate)room.Flash();
+
                 if(!watch.IsRunning||moving||watch.Elapsed.TotalSeconds>=opt.Duration)return;
                 shots++;
                 if(Hit()){hits++;sum+=watch.Elapsed.TotalMilliseconds-appeared;if(opt.Sound)System.Media.SystemSounds.Asterisk.Play();Spawn();}
@@ -400,17 +441,17 @@ public partial class Shell
             };
             pulse.Tick+=(_,_)=>{
                 var now=watch.Elapsed.TotalMilliseconds;
-                if(now>=opt.Duration*1000){pulse.Stop();opt.History.Add(new(mode+" 3D",hits,shots,opt.Duration,DateTime.Now,moving||hits==0?null:sum/hits));Save();win.DialogResult=true;return;}
-                if(moving){Place();if(now-last>=100){last=now;shots++;if(field.IsMouseOver&&Mouse.LeftButton==MouseButtonState.Pressed&&Hit())hits++;}}
+                if(now>=opt.Duration*1000){pulse.Stop();opt.History.Add(new(mode+" FP",hits,shots,opt.Duration,DateTime.Now,moving||hits==0?null:sum/hits));Save();win.DialogResult=true;return;}
+                if(moving){Place();if(now-last>=100){last=now;shots++;if(!waitingRelease&&field.IsMouseOver&&Mouse.LeftButton==MouseButtonState.Pressed&&Hit())hits++;}}
                 else if(!room.Visible&&now>=next){room.Visible=true;appeared=now;}
                 else if(mode=="Speed Challenge"&&now-appeared>(opt.Difficulty=="Hard"?600:opt.Difficulty=="Easy"?1500:950)){shots++;Spawn();}
                 status.Text=$"   {mode}    /    {opt.Duration-now/1000:F1}s    /    {hits} hits    /    {shots-hits} misses    /    Esc to cancel";
             };
             win.KeyDown+=(_,e)=>{if(e.Key==Key.Escape)win.Close();};
-            win.Closed+=(_,_)=>pulse.Stop();
+            win.Closed+=(_,_)=>{Pause();pulse.Stop();};
             if(win.ShowDialog()==true)Page(3);
         }
-        public void Verify(string report){ opt.Motion=false; OrbRoom.Verify(report);
+        public void Verify(string report){ opt.Motion=false; OrbRoom.Verify(report);LauncherWindows.Verify(report);
             for(int i=-1;i<8;i++){Page(i);host.UpdateLayout();host.Capture(report+"."+i+".png");}
             budget="0";platform="Steam";
             if(Compatibility(new(null,1000000000,1000000000,"",null)).StartsWith("RAM"))throw new InvalidDataException("Requirements check");

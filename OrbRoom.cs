@@ -9,7 +9,7 @@ using System.Windows.Media.Media3D;
 namespace Nexus.Aurora;
 
 // The room, sphere positions and cursor rays all share the camera's world coordinates.
-internal sealed class OrbRoom : Grid
+internal sealed partial class OrbRoom : Grid
 {
     const double HalfWidth=.75;
     readonly Viewport3D scene=new();
@@ -48,7 +48,7 @@ internal sealed class OrbRoom : Grid
     public OrbRoom(double size,string palette){
         ClipToBounds=true;Background=Brushes.Black;IsHitTestVisible=false;
         radius=Math.Clamp(size,12,100)/140;
-        scene.Camera=new PerspectiveCamera(new Point3D(),new Vector3D(0,0,-1),new Vector3D(0,1,0),2*Math.Atan(HalfWidth)*180/Math.PI){NearPlaneDistance=.1,FarPlaneDistance=50};
+        scene.Camera=new PerspectiveCamera(new Point3D(),new Vector3D(0,0,-1),new Vector3D(0,1,0),2*Math.Atan(HalfWidth)*180/Math.PI){NearPlaneDistance=1.0,FarPlaneDistance=30};
         var room=new Model3DGroup();
         room.Children.Add(new AmbientLight(Color.FromRgb(64,54,64)));
         room.Children.Add(new DirectionalLight(Colors.White,new Vector3D(.6,-.9,-1)));
@@ -103,7 +103,7 @@ internal sealed class OrbRoom : Grid
     public bool Intersects(System.Windows.Point point){
         if(!Visible||ActualWidth<1||ActualHeight<1)return false;
         var ray=new Vector3D((2*point.X-ActualWidth)*HalfWidth/ActualWidth,(ActualHeight-2*point.Y)*HalfWidth/ActualWidth,-1);
-        ray.Normalize();
+        ray=right*ray.X+up*ray.Y-forward*ray.Z;ray.Normalize();
         double travel=Vector3D.DotProduct((Vector3D)center,ray);
         return travel>0 && ((Vector3D)center-travel*ray).LengthSquared<=radius*radius;
     }
@@ -117,6 +117,16 @@ internal sealed class OrbRoom : Grid
         if(room.Intersects(new(510,270))||!room.Intersects(new(480,270)))throw new InvalidDataException("Far projection");
         room.Visible=false;if(room.Intersects(new(480,270)))throw new InvalidDataException("Hidden sphere");
         room.Visible=true;room.Place(.63,.42,7);
+        room.Look(22,0);
+        if(room.Intersects(new(480,270)))throw new InvalidDataException("Fixed reticle missed camera motion");
+        room.Place(.5,.5,8);room.Look(-22,0);
+        if(!room.Intersects(new(480,270))||((PerspectiveCamera)room.scene.Camera).Position!=new Point3D())throw new InvalidDataException("Stationary camera");
+        room.Look(12,-5);room.ShowHands();
+        room.Children.Add(new System.Windows.Shapes.Path{
+            Data=Geometry.Parse("M0,10H7 M13,10H20 M10,0V7 M10,13V20"),
+            Width=22,Height=22,Stroke=Brushes.Cyan,StrokeThickness=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
+        });room.UpdateLayout();
+        File.AppendAllText(report,"PASS stationary first-person camera and centered ray after turning\n");
         var bmp=new RenderTargetBitmap(960,540,96,96,PixelFormats.Pbgra32);
         bmp.Render(room);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));

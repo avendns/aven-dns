@@ -31,6 +31,7 @@ internal class PlayOptions
 {
     public string Start {get;set;}="Ask each time";
     public bool Minimize {get;set;}=true;
+    public bool MinimizeStore {get;set;}=true;
     public bool Scan {get;set;}=true;
     public bool Motion {get;set;}=true;
     public bool FollowWindowsMotion {get;set;}
