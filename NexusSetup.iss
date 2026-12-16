@@ -1,12 +1,12 @@
 #ifndef Payload
   #error Specify /DPayload=<published app directory>.
 #endif
-#define AppVersion "2.7.3"
+#define AppVersion "3.0.0"
 
 [Setup]
 AppId=NexusDNS.Nexus
 AppName=Aven
-AppVersion={#AppVersion}
+AppVersion=3.0.0-beta.1
 AppPublisher=Aven
 DefaultDirName={localappdata}\Programs\Nexus DNS
 DefaultGroupName=Aven
@@ -21,8 +21,8 @@ SolidCompression=yes
 SetupIconFile=Split.ico
 UninstallDisplayIcon={app}\Aven.Dns.exe
 WizardStyle=modern dynamic
-WizardImageFile=Wizard.png
-WizardSmallImageFile=BrandMark.png
+WizardImageFile=SplitWizard.png
+WizardSmallImageFile=SplitMark.png
 WizardImageStretch=yes
 DisableWelcomePage=no
 CloseApplications=yes
@@ -31,10 +31,10 @@ VersionInfoVersion={#AppVersion}
 VersionInfoDescription=Aven for Windows
 
 [Messages]
-WelcomeLabel1=Set up Aven
-WelcomeLabel2=Test and compare complete IPv4 DNS pairs, then apply a verified pair from the Dashboard.%n%nSetup installs Aven and its local runtime. Open the app when you're ready to configure DNS.
+WelcomeLabel1=Set up Aven 3.0 Beta 1
+WelcomeLabel2=Choose Aven DNS for network tools or Aven Gaming to discover games, launch your library and practice in 3D.%n%nSetup installs Aven and its local runtime. Open the app when you're ready to configure DNS.
 FinishedHeadingLabel=Aven is ready
-FinishedLabel=Aven and its local runtime are installed.%n%nOpen the Dashboard and select Optimize IPv4 to test a pair.
+FinishedLabel=Aven and its local runtime are installed.%n%nChoose a space to get started. Use Menu to switch between DNS and Gaming.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
@@ -77,10 +77,10 @@ end;
 
 procedure InitializeWizard;
 begin
-  Explain := CreateCustomPage(wpWelcome, 'How Optimize works',
-    'A complete pass on both IPv4 servers is required before Aven applies a pair.');
-  AddLine(4, 'Choose the filter to compare. The Dashboard explains what the provider blocks.');
-  AddLine(53, 'Aven verifies the primary and secondary in two rounds, then ranks stable pairs using their slower round.');
+  Explain := CreateCustomPage(wpWelcome, 'Two spaces in one app',
+    'Switch between Aven DNS and Aven Gaming with Menu.');
+  AddLine(4, 'Aven Gaming lets you find games, launch installed titles and practice in the 3D trainer.');
+  AddLine(53, 'Aven DNS compares DNS providers and monitors your connection. Installing Aven does not change DNS.');
   AddLine(102, 'Windows asks for administrator approval. Aven saves the original settings so you can restore them later.');
 end;
 

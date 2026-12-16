@@ -28,3 +28,17 @@ try{
   foreach($f in $frames){$w.Write([byte]($f.N%256));$w.Write([byte]($f.N%256));$w.Write([int16]0);$w.Write([int16]1);$w.Write([int16]32);$w.Write([int]$f.Data.Length);$w.Write([int]$offset);$offset+=$f.Data.Length}
   foreach($f in $frames){$w.Write([byte[]]$f.Data)}
 }finally{$w.Dispose()}
+$icon=[Drawing.Icon]::new("$PSScriptRoot\Split.ico",256,256)
+$icon.ToBitmap().Save("$PSScriptRoot\SplitMark.png",[Drawing.Imaging.ImageFormat]::Png)
+$wizard=[Drawing.Bitmap]::new(492,942);$canvas=[Drawing.Graphics]::FromImage($wizard)
+$canvas.SmoothingMode='AntiAlias';$canvas.Clear([Drawing.ColorTranslator]::FromHtml('#050917'))
+foreach($x in 0,492){
+  $pen=[Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($(if($x){'#E82441'}else{'#087BFA'})),2)
+  foreach($n in 0..28){$canvas.DrawBezier($pen,$x,110+$n*4,492-$x,200+$n*7,$x,680+$n*8,492-$x,790+$n*6)}
+  $pen.Dispose()
+}
+$canvas.FillRectangle([Drawing.Brushes]::Black,0,290,492,360)
+$canvas.DrawIcon($icon,118,310)
+$canvas.DrawString('A V E N',[Drawing.Font]::new('Segoe UI',37,[Drawing.FontStyle]::Bold),[Drawing.Brushes]::White,144,565)
+$wizard.Save("$PSScriptRoot\SplitWizard.png",[Drawing.Imaging.ImageFormat]::Png)
+$canvas.Dispose();$wizard.Dispose();$icon.Dispose()

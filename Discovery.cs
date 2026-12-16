@@ -46,10 +46,12 @@ public partial class Shell
         readonly Queue<PlayItem> pending=new();
         bool exhausted;
         Task loadTask=Task.CompletedTask;
+        bool scrollIntent;
         void ScrollFinder(object sender,ScrollChangedEventArgs e){
-            if(experiences||page!=1||sender!=finderScroll||e.OriginalSource!=sender||e.VerticalChange<=0||lookup!=null||exhausted||platform=="Epic")return;
-            if(e.VerticalOffset+e.ViewportHeight>=e.ExtentHeight-320)
-                loadTask=FindOnline(true);
+            if(!scrollIntent||e.ExtentHeightChange!=0||e.ViewportHeightChange!=0||page!=1||sender!=finderScroll||e.OriginalSource!=sender||e.VerticalChange<=0||lookup!=null||e.VerticalOffset+e.ViewportHeight<e.ExtentHeight-340)return;
+            scrollIntent=false;
+            if(experiences){if(moreExperiences!=null)loadTask=moreExperiences();return;}
+            if(!exhausted&&platform!="Epic")loadTask=FindOnline(true);
         }
         void ClearFeed(){
             lookup?.Cancel();lookup=null;pending.Clear();online.Clear();offset=0;
@@ -75,7 +77,7 @@ public partial class Shell
                     exhausted=pending.Count==0;
                 }
                 searched=true;
-                var batch=pending.Take(9).ToList();
+                var batch=pending.Take(append?3:9).ToList();
                 async Task LoadItem(PlayItem game){
                     if(details.TryGetValue(game.Key,out var existing)&&existing.Image!=null)return;
                     try{
@@ -118,9 +120,10 @@ public partial class Shell
             var listed=VisualDescendants(body).OfType<TextBlock>().Select(t=>t.Text).ToArray();
             if(details["Steam:400"].Price is decimal portalPrice&&!listed.Any(s=>s.Contains("US $"+portalPrice.ToString("0.00"))))throw new InvalidDataException("Visible price");
             int initial=online.Count;
-            finderScroll!.ScrollToEnd();await host.Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            scrollIntent=true;finderScroll!.ScrollToEnd();await host.Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             await loadTask;
-            if(online.Count<=initial||online.Select(x=>x.Key).Distinct().Count()!=online.Count||finderScroll.VerticalOffset==0)throw new InvalidOperationException("Scroll failed to append distinct games");
+            if(online.Count!=initial+3||online.Select(x=>x.Key).Distinct().Count()!=online.Count||finderScroll.VerticalOffset==0)throw new InvalidOperationException("Scroll failed to append distinct games");
+            int resting=online.Count;await Task.Delay(750);if(online.Count!=resting||lookup!=null)throw new InvalidOperationException("Idle fetch");
             var second=await PlayData.Search("Portal","All genres","Any players","Any visuals","Any style","Any price",1,default);
             if(!second.Any(g=>!online.Any(x=>x.Id==g.Id)))throw new InvalidOperationException("Duplicate Steam page");
             File.AppendAllText(report,$"PASS scrolled from {initial} to {online.Count} Steam games, {details.Values.Count(d=>d.Price!=null)} prices and {details.Values.Count(d=>d.Image!=null)} covers; distinct next page\n");

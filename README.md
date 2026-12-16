@@ -2,15 +2,17 @@
 
 [![Windows build](https://github.com/avendns/aven-dns/actions/workflows/windows.yml/badge.svg)](https://github.com/avendns/aven-dns/actions/workflows/windows.yml)
 
-A Windows desktop utility for testing DNS providers, managing IPv4 DNS settings and inspecting network performance.
+Aven for Windows includes DNS management, network monitoring and a gaming space for discovery, launching and 3D practice.
 
 [Website](https://avenofficial.github.io/) · [Downloads](https://avenofficial.github.io/download/) · [Privacy](https://avenofficial.github.io/privacy/) · [Network usage](Network-Usage.md)
 
 ## Public source edition
 
-Based on Aurora 2.7.1. This edition uses an original globe icon for built-in providers. Custom provider images remain supported. The previously published installer uses different provider artwork. CI artifacts are unsigned test builds and do not replace the website download.
+Version 3.0.0-beta.1. This edition uses an original globe icon for built-in providers. Custom provider images remain supported. The previously published installer uses different provider artwork. CI artifacts are unsigned test builds and do not replace the website download.
 
 ## Using Aven
+
+Choose Aven DNS or Aven Gaming on startup. Menu switches spaces. Scroll near the end of Steam or Roblox results to request more listings. A batch that is already loading can finish after scrolling stops. Epic discovery uses local picks. Game pricing on Steam is in USD and store availability can change. Game Finder sends searches to the selected service. Installed game detection reads local Steam and Epic manifests. Local history, favorites and preferences stay on the PC.
 
 - Compare response times and reliability in DNS Explorer. Review filtering policies before choosing a resolver.
 - Optimize tests IPv4 pairs and can change the selected adapter after Windows administrator approval. Restore Original DNS returns to the saved settings. Restore before uninstalling via Windows Settings → Apps → Installed apps.

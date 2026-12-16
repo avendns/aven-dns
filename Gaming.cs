@@ -130,7 +130,7 @@ public partial class Shell
         public void Start(){if(opt.Start=="Aven DNS")Return();else Page(opt.Start=="Aven Gaming"?0:-1);}
         void Reset(){
             EndReveal();
-            lookup?.Cancel();lookup=null;finderScroll=null;renderResults=null;stop?.Invoke();stop=null;refresh=null;timer.Stop();body.Children.Clear();stage.Children.Clear();
+            lookup?.Cancel();lookup=null;moreExperiences=null;finderScroll=null;renderResults=null;stop?.Invoke();stop=null;refresh=null;timer.Stop();body.Children.Clear();stage.Children.Clear();
             if(body.Parent is ScrollViewer old)old.Content=null;
             if(note.Parent is Panel panel)panel.Children.Remove(note);
             note.Text=blocked?"Gaming preferences unavailable. Changes are temporary.":"";
@@ -168,7 +168,14 @@ public partial class Shell
             main.Children.Add(new Border{Child=Row(Icon(icons[index],39,"#FF7A72"),Text(pages[index],39,"#FFFFFF",true)),VerticalAlignment=VerticalAlignment.Top});
             var scroll=new ScrollViewer{Content=body,Margin=new Thickness(0,86,0,48),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             main.Children.Add(scroll);note.VerticalAlignment=VerticalAlignment.Bottom;main.Children.Add(note);stage.Children.Add(main);
-            if(index==1){finderScroll=scroll;scroll.ScrollChanged+=ScrollFinder;}
+            if(index==1){
+                finderScroll=scroll;scrollIntent=false;scroll.ScrollChanged+=ScrollFinder;
+                scroll.PreviewMouseWheel+=(_,e)=>scrollIntent=e.Delta<0;
+                scroll.PreviewKeyDown+=(_,e)=>scrollIntent=e.Key is Key.Down or Key.PageDown or Key.End or Key.Space;
+                scroll.PreviewMouseDown+=(_,_)=>scrollIntent=true;
+                scroll.PreviewMouseMove+=(_,e)=>{if(e.LeftButton==MouseButtonState.Pressed)scrollIntent=true;};
+                scroll.PreviewTouchMove+=(_,_)=>scrollIntent=true;
+            }
             if(Animate)main.BeginAnimation(OpacityProperty,new DoubleAnimation(.36,1,TimeSpan.FromMilliseconds(225)));
             switch(index){case 0:Home();break;case 1:Finder();break;case 2:Launcher();break;case 3:Trainer();break;case 4:Mode();break;case 5:Performance();break;case 6:Favorites();break;case 7:Settings();break;}
             if(refresh!=null){refresh();timer.Start();}

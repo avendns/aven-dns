@@ -30,10 +30,12 @@ internal static partial class PlayData
         }
         return games;
     }
-    internal static async Task<List<PlayItem>> Experiences(string query,CancellationToken cancel){
-        string url="https://apis.roblox.com/search-api/omni-search?searchQuery="+Uri.EscapeDataString(query)+"&sessionId="+Guid.NewGuid()+"&pageType=all";
+    internal static async Task<(List<PlayItem> Games,string? Next)> Experiences(string query,Guid session,string? cursor,CancellationToken cancel){
+        string url="https://apis.roblox.com/search-api/omni-search?searchQuery="+Uri.EscapeDataString(query)+"&sessionId="+session+"&pageType=all";
+        if(!string.IsNullOrEmpty(cursor))url+="&pageToken="+Uri.EscapeDataString(cursor);
         using var doc=JsonDocument.Parse(await Download(url,cancel));
-        var entries=ParseExperiences(doc.RootElement).Take(24).ToArray();
+        string? next=doc.RootElement.TryGetProperty("nextPageToken",out var token)?token.GetString():null;
+        var entries=ParseExperiences(doc.RootElement).ToArray();
         var icons=new Dictionary<long,string>();
         if(entries.Length>0){
             try{
@@ -59,10 +61,10 @@ internal static partial class PlayData
                 }
             }catch(Exception e)when(e is IOException or System.Net.Http.HttpRequestException or KeyNotFoundException or JsonException or InvalidOperationException or TaskCanceledException){cancel.ThrowIfCancellationRequested();}
         }
-        return entries.Select(x=>{
+        return (entries.Select(x=>{
             var meta=metadata.GetValueOrDefault(x.Universe);
             return x.Item with{Thumbnail=icons.GetValueOrDefault(x.Universe),Genre=meta.Genre??"",ServerSize=meta.Max,Playing=meta.Playing??x.Item.Playing};
-        }).ToList();
+        }).ToList(),next);
     }
 }
 
@@ -84,12 +86,18 @@ public partial class Shell
         string experienceQuery="",lastQuery="";
         List<PlayItem> experienceResults=new();
         DateTime nextLookup;
+        Func<Task>? moreExperiences;
+        Guid robloxSession;
+        string? cursor;
+        readonly Queue<PlayItem> experienceQueue=new();
+        readonly HashSet<string> seenTokens=new();
         void SwitchFinder(bool enabled){
             if(experiences==enabled)return;
             experiences=enabled;Page(1);
         }
         void ExperienceFinder(){
             var rows=Col();
+            var rendered=new Dictionary<string,Border>();
             var label=Text("",18,"#FFD7D2");
             var input=Field(experienceQuery,"Experience name",s=>experienceQuery=s,468);
             input.MaxLength=80;
@@ -104,33 +112,52 @@ public partial class Shell
                     if(ordering=="A to Z")items=items.OrderBy(g=>g.Name).ToList();
                 }
                 label.Text=message!=""?message:cached?$"Roblox results   /   {items.Count} experiences":byGenre?"Local picks   /   Select Find games to browse Roblox":term==""?"Featured experiences":"Local matches   /   Press Enter to search Roblox";
-                foreach(var game in items)rows.Children.Add(GameRow(game,false));
+                foreach(var game in items){
+                    if(!rendered.TryGetValue(game.Key,out var row))rendered[game.Key]=row=GameRow(game,false);
+                    rows.Children.Add(row);
+                }
+                if(cached&&(experienceQueue.Count>0||cursor!=null))rows.Children.Add(Btn("Load more experiences",()=>loadTask=Search(true)));
                 if(items.Count==0)rows.Children.Add(Text(byGenre?(cached?"No verified matches. Try a broader genre or server size.":"Select Find games to search Roblox for this genre."):cached?"No matching minimal or mild experiences. Try a different name.":"No local matches. Try searching Roblox."));
             }
-            async Task Search(){
+            moreExperiences=()=>Search(true);
+            async Task Search(bool append=false){
                 string term=ExperienceTerm();
                 if(term==""||(!live&&!checkingStore)){Render();return;}
                 if(lookup!=null)return;
-                if(lastQuery.Equals(term,StringComparison.OrdinalIgnoreCase)){Render();return;}
-                if(DateTime.UtcNow<nextLookup){Render("Please wait a moment before searching again.");return;}
-                nextLookup=DateTime.UtcNow.AddSeconds(5);
+                bool same=lastQuery.Equals(term,StringComparison.OrdinalIgnoreCase);
+                if(append&&(!same||experienceQueue.Count==0&&cursor==null))return;
+                if(!append&&same){Render();return;}
+                bool fetchPage=!same||experienceQueue.Count==0;
+                if(fetchPage&&DateTime.UtcNow<nextLookup){Render("Roblox is busy. Please try again shortly.");return;}
                 using var request=new CancellationTokenSource();lookup=request;
                 var ct=request.Token;
-                label.Text="Searching Roblox…";
+                label.Text=append?"Loading more experiences…":"Searching Roblox…";
                 try{
-                    var found=await PlayData.Experiences(term,ct);
-                    ct.ThrowIfCancellationRequested();
-                    experienceResults=found;lastQuery=term;Render();
-                    foreach(var batch in found.Where(x=>x.Thumbnail!=null).Chunk(3)){
-                        await Task.WhenAll(batch.Select(async x=>{
-                            try{
-                                var bytes=await PlayData.Thumbnail(x,ct);ct.ThrowIfCancellationRequested();
-                                details[x.Key]=new(null,null,null,"",bytes);
-                            }catch(Exception ex)when(Recoverable(ex)){}
-                        }));
+                    if(fetchPage){
+                        nextLookup=DateTime.UtcNow.AddSeconds(5);
+                        var id=same?robloxSession:Guid.NewGuid();
+                        var response=await PlayData.Experiences(term,id,same?cursor:null,ct);
                         ct.ThrowIfCancellationRequested();
+                        if(!same){
+                            foreach(var old in experienceResults)if(!opt.Saved.ContainsKey(old.Key))details.Remove(old.Key);
+                            experienceResults.Clear();experienceQueue.Clear();seenTokens.Clear();rendered.Clear();
+                            lastQuery=term;robloxSession=id;
+                        }
+                        var known=experienceResults.Select(g=>g.Id).ToHashSet();
+                        foreach(var game in response.Games)if(known.Add(game.Id))experienceQueue.Enqueue(game);
+                        cursor=!string.IsNullOrEmpty(response.Next)&&seenTokens.Add(response.Next)&&experienceQueue.Count>0?response.Next:null;
                     }
+                    var incoming=experienceQueue.Take(append?4:8).ToList();
+                    await Task.WhenAll(incoming.Where(x=>x.Thumbnail!=null).Select(async x=>{
+                        try{
+                            var bytes=await PlayData.Thumbnail(x,ct);ct.ThrowIfCancellationRequested();
+                            details[x.Key]=new(null,null,null,"",bytes);
+                        }catch(Exception ex)when(Recoverable(ex)){}
+                    }));
+                    ct.ThrowIfCancellationRequested();
+                    foreach(var item in incoming){experienceQueue.Dequeue();experienceResults.Add(item);rendered.Remove(item.Key);}
                     Render();
+
                 }catch(Exception e)when(Recoverable(e)){
                     if(!ct.IsCancellationRequested){
                         nextLookup=DateTime.UtcNow.AddSeconds(30);
