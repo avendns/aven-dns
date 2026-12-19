@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/avendns/aven-dns/discussions
+    about: Get help, share feedback or compare experiences.
+  - name: Report a security vulnerability privately
+    url: https://github.com/avendns/aven-dns/security/advisories/new
+    about: Share sensitive details only with the maintainers.

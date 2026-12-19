@@ -1,0 +1,48 @@
+name: Report a bug
+description: Help us reproduce a problem in Aven.
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Remove personal data and use [private reporting](https://github.com/avendns/aven-dns/security/advisories/new) for security issues.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - DNS and network tools
+        - Gaming
+        - Installer or update
+        - Mac preview
+        - Website
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Aven version and operating system
+      placeholder: Aven 3.0 Beta 1 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: detail-0
+    attributes:
+      label: Steps to reproduce
+      description: Start with the screen you opened and list the actions in order.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: Expected result
+      description: What should have happened?
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: Actual result
+      description: Include the error text with personal details removed.
+    validations:
+      required: true

@@ -1,0 +1,33 @@
+name: Suggest a feature
+description: Propose a change to the app or website.
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Remove personal data and use [private reporting](https://github.com/avendns/aven-dns/security/advisories/new) for security issues.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - DNS and network tools
+        - Gaming
+        - Installer or update
+        - Mac preview
+        - Website
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: detail-0
+    attributes:
+      label: What are you trying to do?
+      description: Describe a specific task and what makes it difficult.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: How should Aven help?
+      description: Describe the result you want or a change that would help.
+    validations:
+      required: true
