@@ -17,9 +17,11 @@ Compare DNS providers, check connection quality and see which Windows apps use b
 
 The default branch follows the 2.7.3 Windows code. To build the version shown on the website, start from the Beta 1 tag. The separate Mac preview is available on the [download page](https://avenofficial.github.io/download/).
 
-**Windows installers are unsigned.** Windows may block installation. The [file checker](https://avenofficial.github.io/download/) compares the Windows beta installer with its published checksum. A match confirms file integrity only.
+**Windows installers are unsigned.** Windows may block installation. Both downloads use the filename `Aven-Setup-x64.exe`. The [local file checker](https://avenofficial.github.io/download/#verify) identifies either edition by its published SHA-256 checksum. A match confirms file integrity only.
 
 ## Try Aven without changing DNS
+
+Testing the Windows beta? Use the [interactive checklist](https://avenofficial.github.io/#community) to check navigation, provider details and game discovery. [Report a reproducible issue](https://github.com/avendns/aven-dns/issues/new?template=bug.yml) with the version and steps, leaving out personal data.
 
 1. Open Aven DNS and select your active network adapter.
 2. Open DNS Explorer and run a benchmark. Compare response time, reliability and filtering.
